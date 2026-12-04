@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:manne_royale/core/utils/app_colors.dart';
-import 'package:manne_royale/core/utils/app_text_styles.dart';
-import 'package:manne_royale/core/views/screens/auth/login_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:manne_royale/core/views/screens/accueil/accueil_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -10,83 +11,147 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
+class _SplashScreenState extends State<SplashScreen> {
+  int currentPage = 0;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _startSequence();
+  }
 
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-
-    _scaleAnimation = Tween<double>(
-      begin: 0.85,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
-
-    _controller.forward();
-    Future.delayed(const Duration(seconds: 2), () {
+  void _startSequence() {
+    // PAGE 1 : LOGO pendant 3 secondes
+    _timer = Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
+      setState(() => currentPage = 1);
+
+      // PAGE 2 : LEGUMES + MARMITE + TEXTE
+      _timer = Timer(const Duration(seconds: 5), () {
+        if (!mounted) return;
+
+        setState(() => currentPage = 2);
+
+        // PAGE 3 : ET VOTRE MANNE TOMBE
+        _timer = Timer(const Duration(seconds: 5), () {
+          if (!mounted) return;
+
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (context) => const AccueilScreen()),
+          );
+        });
+      });
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: Center(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Icon(
-                    Icons.spa_outlined,
-                    size: 85,
-                    color: AppColors.leaf,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'LA MANNE ROYALE',
-                  style: AppTextStyles.heading,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Votre expérience, à votre rythme.',
-                  style: AppTextStyles.body.copyWith(color: AppColors.muted),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+      backgroundColor: const Color(0xFFE8EAE7),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 5),
+          child: Container(
+            width: double.infinity,
+            color: const Color(0xFFF8FAF6),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 800),
+              child: _buildCurrentPage(),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCurrentPage() {
+    switch (currentPage) {
+      case 0:
+        return _buildLogoPage();
+      case 1:
+        return _buildFirstPage();
+      default:
+        return _buildSecondPage();
+    }
+  }
+
+  // PAGE 1 : LOGO
+  Widget _buildLogoPage() {
+    return Center(
+      key: const ValueKey('logo'),
+      child: Image.asset(
+        'assets/images/logo.png',
+        width: MediaQuery.of(context).size.width * 0.85,
+        height: MediaQuery.of(context).size.height * 0.55,
+        fit: BoxFit.contain,
+      ),
+    );
+  }
+
+  // PAGE 2 : LEGUMES + MARMITE + TEXTE
+  Widget _buildFirstPage() {
+    return LayoutBuilder(
+      key: const ValueKey('first'),
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        final width = constraints.maxWidth;
+
+        return Column(
+          children: [
+            const Spacer(flex: 2),
+
+            Image.asset(
+              'assets/images/legumes.png',
+              width: width * 0.70,
+              height: height * 0.25,
+              fit: BoxFit.contain,
+            ),
+
+            Image.asset(
+              'assets/images/marmite.png',
+              width: width * 0.96,
+              height: height * 0.42,
+              fit: BoxFit.contain,
+            ),
+
+            const Spacer(),
+
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Text(
+                'Un peu d’effort ...',
+                style: GoogleFonts.kaushanScript(
+                  fontSize: 23,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // PAGE 3 : ET VOTRE MANNE TOMBE
+  Widget _buildSecondPage() {
+    return SizedBox.expand(
+      key: const ValueKey('second'),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Text(
+            'Et votre Manne tombe ...',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.kaushanScript(fontSize: 23, color: Colors.black),
           ),
         ),
       ),

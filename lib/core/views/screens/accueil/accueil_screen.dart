@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:manne_royale/core/services/geocoding_service.dart';
+import 'package:manne_royale/core/views/screens/notification/notification_screen.dart';
+import 'package:manne_royale/core/views/screens/account/account_screen.dart';
 
+import 'package:manne_royale/core/views/screens/support/support_screen.dart';
+
+import 'package:manne_royale/core/views/screens/portefeuille/portefeuille_screen.dart';
+import 'package:manne_royale/core/views/screens/activity/activity_screen.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
+import 'package:manne_royale/core/views/screens/activity/avis_livraison_screen.dart';
+import 'package:manne_royale/core/views/screens/activity/commande_screen.dart';
 import 'package:manne_royale/core/views/screens/adresse_livraison/adresse_livraison_screen.dart';
 import 'package:manne_royale/core/views/screens/home/home_screen.dart';
 import 'package:manne_royale/core/views/screens/manne_du_jour_screen/manne_du_jour_screen.dart';
@@ -12,13 +21,21 @@ import 'package:manne_royale/core/views/screens/commande_approuve/commande_appro
 
 class AccueilScreen extends StatefulWidget {
   const AccueilScreen({super.key});
-
   @override
   State<AccueilScreen> createState() => _AccueilScreenState();
 }
 
 class _AccueilScreenState extends State<AccueilScreen> {
   int selectedIndex = 0;
+  bool isShowingAvisLivraison = false;
+  bool commandeEnCours = true;
+
+  final List<Map<String, String>> commandesPrecedentes = [
+    {'nom': 'Manne Prince', 'prix': '2 200 F'},
+    {'nom': 'Manne Pèlerin', 'prix': '1 000 F'},
+  ];
+  AddressResult? adresseLivraison;
+
   String selectedCategorie = '';
   bool isShowingManneDuJour = false;
   bool isShowingDetail = false;
@@ -26,6 +43,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
   bool isShowingAdresse = false;
   bool isShowingPaiement = false;
   bool isShowingCommandeApprouvee = false;
+  bool isShowingSuiviCommande = false;
 
   late final List<Widget> tabs;
 
@@ -41,15 +59,38 @@ class _AccueilScreenState extends State<AccueilScreen> {
             isShowingManneDuJour = true;
           });
         },
+        onOpenPortefeuille: () {
+          setState(() {
+            onItemTapped(3); // Index du PortefeuilleScreen
+          });
+        },
       ),
+      const SupportScreen(),
+      construireActivityScreen(),
+      const PortefeuilleScreen(),
+      const AccountScreen(),
     ];
   }
 
+  Widget construireActivityScreen() {
+    return ActivityScreen(
+      onOpenTracking: () {
+        setState(() {
+          isShowingSuiviCommande = true;
+        });
+      },
+      commandesPrecedentes: commandesPrecedentes,
+      afficherCommandeEnCours: commandeEnCours,
+    );
+  }
+
   void onItemTapped(int index) {
-    if (index >= tabs.length) return;
+    if (index < 0 || index >= tabs.length) return;
 
     setState(() {
       selectedIndex = index;
+      isShowingSuiviCommande = false;
+      isShowingAvisLivraison = false;
     });
   }
 
@@ -66,7 +107,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 !isShowingPanier &&
                 !isShowingAdresse &&
                 !isShowingPaiement &&
-                !isShowingCommandeApprouvee)
+                !isShowingCommandeApprouvee &&
+                //!isShowingSuiviCommande &&
+                !isShowingAvisLivraison)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                 child: buildHeader(),
@@ -92,6 +135,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
                       onTrackOrder: () {
                         setState(() {
                           isShowingCommandeApprouvee = false;
+                          isShowingSuiviCommande = true;
                           selectedIndex = 2;
                         });
                       },
@@ -119,8 +163,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
                           isShowingPanier = true;
                         });
                       },
-                      onConfirm: () {
+                      onConfirm: (adresse) {
                         setState(() {
+                          adresseLivraison = adresse;
                           isShowingAdresse = false;
                           isShowingPaiement = true;
                         });
@@ -161,6 +206,38 @@ class _AccueilScreenState extends State<AccueilScreen> {
                         });
                       },
                     )
+                  : isShowingAvisLivraison
+                  ? AvisLivraisonScreen(
+                      onBack: () {
+                        setState(() {
+                          isShowingAvisLivraison = false;
+                          selectedIndex = 2;
+                        });
+                      },
+                    )
+                  : isShowingSuiviCommande
+                  ? CommandeScreen(
+                      adresseLivraison: adresseLivraison,
+                      onDeliveryConfirmed: () {
+                        setState(() {
+                          // Ajouter la commande livrée à l'historique
+                          commandesPrecedentes.insert(0, {
+                            'nom': 'Manne Royale',
+                            'prix': '2 200 F',
+                          });
+
+                          // Masquer la commande en cours
+                          commandeEnCours = false;
+
+                          // Actualiser l'onglet Activités
+                          tabs[2] = construireActivityScreen();
+
+                          // Afficher l'écran d'avis
+                          isShowingSuiviCommande = false;
+                          isShowingAvisLivraison = true;
+                        });
+                      },
+                    )
                   : IndexedStack(index: selectedIndex, children: tabs),
             ),
           ],
@@ -174,7 +251,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
   Widget buildHeader() {
     return Row(
       children: [
-        const Icon(Icons.eco, color: AppColors.olive, size: 30),
+        Image.asset('assets/images/logo.png', height: 40, width: 40),
 
         const SizedBox(width: 8),
 
@@ -210,15 +287,24 @@ class _AccueilScreenState extends State<AccueilScreen> {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            const Icon(
-              Icons.notifications_none,
-              size: 25,
-              color: AppColors.olive,
+            IconButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const NotificationScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(
+                Icons.notifications_none,
+                size: 25,
+                color: AppColors.olive,
+              ),
             ),
-
             Positioned(
-              right: -3,
-              top: -4,
+              right: 2,
+              top: 2,
               child: Container(
                 width: 14,
                 height: 14,

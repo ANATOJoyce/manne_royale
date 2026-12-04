@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:google_fonts/google_fonts.dart';
+
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/app_back_button.dart';
@@ -71,7 +73,7 @@ class _DetailPlatScreenState extends State<DetailPlatScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Image.asset(
-              'assets/images/menu_riz_boeuf.png',
+              'assets/images/menu_riz_boeuf.jpeg',
               width: 125,
               height: 125,
               fit: BoxFit.cover,
@@ -200,12 +202,22 @@ class _DetailPlatScreenState extends State<DetailPlatScreen> {
           const SizedBox(height: 12),
 
           Text(
+            'Description:',
+            style: GoogleFonts.allura(
+              fontSize: 27,
+              color: const Color(0xFF174B35),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+
+          const SizedBox(height: 2),
+
+          Text(
             'Riz blanc au bœuf échancré et fécondé à la mamelle d’une vache douce. Saveur d’amende à la fraise vanillée du fromage Parisien. Préparée avec l’eau douce de Kpime',
-            style: AppTextStyles.body.copyWith(
-              fontSize: 18,
-              height: 1.7,
-              fontStyle: FontStyle.italic,
-              fontWeight: FontWeight.w400,
+            style: GoogleFonts.allura(
+              fontSize: 24,
+              height: 1.4,
+              color: const Color(0xFF174B35),
             ),
           ),
         ],

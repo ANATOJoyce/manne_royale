@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 
 class OfferCard extends StatelessWidget {
-  final IconData icon;
+  final String image;
   final Color color;
   final String title;
   final String description;
@@ -13,7 +13,7 @@ class OfferCard extends StatelessWidget {
 
   const OfferCard({
     super.key,
-    required this.icon,
+    required this.image,
     required this.color,
     required this.title,
     required this.description,
@@ -29,83 +29,106 @@ class OfferCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        height: 100,
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.border),
         ),
+        clipBehavior: Clip.antiAlias,
         child: Row(
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: Colors.white, size: 19),
-            ),
-            const SizedBox(width: 7),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.ink,
+              flex: 5,
+              child: Image.asset(
+                image,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    color: color.withValues(alpha: 0.15),
+                    child: const Icon(
+                      Icons.restaurant,
+                      color: AppColors.olive,
+                      size: 35,
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            Expanded(
+              flex: 5,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                      if (premium) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.tint,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: const Text(
+                        if (premium)
+                          const Text(
                             'Premium',
                             style: TextStyle(
                               fontSize: 7,
                               color: AppColors.olive,
+                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 3),
+
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 8,
+                        color: AppColors.muted,
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          price,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        Text(
+                          bonus,
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: AppColors.red,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                  Text(
-                    description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 7, color: AppColors.muted),
-                  ),
-                  Text(
-                    price,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.ink,
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              bonus,
-              style: const TextStyle(
-                fontSize: 8,
-                color: AppColors.red,
-                fontWeight: FontWeight.w500,
+                  ],
+                ),
               ),
             ),
           ],

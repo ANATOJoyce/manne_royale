@@ -3,10 +3,13 @@ import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/app_back_button.dart';
 import 'package:manne_royale/core/views/widgets/map_background_painter.dart';
+import 'package:manne_royale/core/views/widgets/tracking_map_widget.dart';
+import 'package:maplibre/maplibre.dart';
+import 'package:manne_royale/core/services/geocoding_service.dart';
 
 class AdresseLivraisonScreen extends StatefulWidget {
   final VoidCallback onBack;
-  final VoidCallback onConfirm;
+  final ValueChanged<AddressResult> onConfirm;
 
   const AdresseLivraisonScreen({
     super.key,
@@ -20,6 +23,13 @@ class AdresseLivraisonScreen extends StatefulWidget {
 
 class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
   bool showAddressDetails = false;
+  AddressResult? selectedAddress;
+
+  bool isSearching = false;
+
+  List<AddressResult> addressSuggestions = [];
+
+  final TextEditingController addressController = TextEditingController();
 
   final TextEditingController precisionController = TextEditingController(
     text: 'Réception, entrée principale',
@@ -31,6 +41,7 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
   void dispose() {
     precisionController.dispose();
     etageController.dispose();
+    addressController.dispose();
     super.dispose();
   }
 
@@ -92,7 +103,19 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
       color: const Color(0xFFE8F0E8),
       child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: MapBackgroundPainter())),
+          Positioned.fill(
+            child: TrackingMapWidget(
+              onLocationChanged: (adresse) {
+                if (!mounted) return;
+
+                setState(() {
+                  selectedAddress = adresse;
+                  addressController.text = adresse.address;
+                  addressSuggestions = [];
+                });
+              },
+            ),
+          ),
 
           // EN-TÊTE SUR LA CARTE
           Positioned(top: 26, left: 10, right: 10, child: _buildHeader()),
@@ -112,14 +135,16 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
           ),
 
           // REPÈRE DE LIVRAISON
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
-            top: 145,
-            child: Icon(
-              Icons.location_on,
-              size: 45,
-              color: AppColors.authGreen,
+            top: MediaQuery.of(context).size.height * 0.25,
+            child: const IgnorePointer(
+              child: Icon(
+                Icons.location_on,
+                size: 45,
+                color: AppColors.authGreen,
+              ),
             ),
           ),
 
@@ -187,6 +212,119 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                       ),
                     ),
 
+                    TextField(
+                      controller: addressController,
+                      decoration: InputDecoration(
+                        hintText: 'Rechercher un lieu, quartier, rue...',
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: AppColors.authGreen,
+                        ),
+                        suffixIcon: isSearching
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+
+                      onChanged: (value) async {
+                        if (value.trim().length < 3) {
+                          setState(() {
+                            addressSuggestions = [];
+                            isSearching = false;
+                          });
+                          return;
+                        }
+
+                        setState(() {
+                          isSearching = true;
+                        });
+
+                        try {
+                          final results = await GeocodingService.searchAddress(
+                            value,
+                          );
+
+                          if (!mounted || addressController.text != value)
+                            return;
+
+                          setState(() {
+                            addressSuggestions = results;
+                            isSearching = false;
+                          });
+
+                          debugPrint(
+                            'Suggestions trouvées : ${results.length}',
+                          );
+                        } catch (e) {
+                          if (!mounted || addressController.text != value)
+                            return;
+
+                          setState(() {
+                            addressSuggestions = [];
+                            isSearching = false;
+                          });
+
+                          debugPrint('Erreur recherche adresse : $e');
+                        }
+                      },
+                    ),
+
+                    // SUGGESTIONS D'ADRESSES
+                    if (addressSuggestions.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: addressSuggestions.map((address) {
+                            return ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.location_on_outlined,
+                                color: AppColors.authGreen,
+                              ),
+                              title: Text(
+                                address.name,
+                                style: AppTextStyles.body.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                address.address,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.body.copyWith(
+                                  fontSize: 9,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              onTap: () {
+                                setState(() {
+                                  selectedAddress = address;
+                                  addressController.text = address.address;
+                                  addressSuggestions = [];
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ),
+
+                    const SizedBox(height: 14),
                     const SizedBox(height: 10),
 
                     // CARTE ADRESSE CLIQUABLE
@@ -217,16 +355,15 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Hôtel Concorde',
+                                    selectedAddress?.name ??
+                                        'Aucun lieu sélectionné',
                                     style: AppTextStyles.body.copyWith(
                                       fontSize: 9,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   Text(
-                                    showAddressDetails
-                                        ? 'Adresse sélectionnée'
-                                        : 'Touchez pour préciser l’adresse',
+                                    selectedAddress?.address ?? 'Recherchez ou sélectionnez votre adresse',
                                     style: AppTextStyles.body.copyWith(
                                       fontSize: 7,
                                       color: AppColors.muted,
@@ -347,7 +484,9 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: widget.onConfirm,
+                          onPressed: selectedAddress == null
+                              ? null
+                              : () => widget.onConfirm(selectedAddress!),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF063B2B),
                             foregroundColor: Colors.white,
