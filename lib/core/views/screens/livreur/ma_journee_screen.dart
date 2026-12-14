@@ -1,98 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/views/screens/livreur/ma_tournee_screen.dart';
+import 'package:manne_royale/core/views/screens/livreur/activites_screen.dart';
+import 'package:manne_royale/core/views/screens/livreur/scanner_repas_screen.dart';
+import 'package:manne_royale/core/views/widgets/livreur_bottom_navigation.dart';
 
 class MaJourneeScreen extends StatefulWidget {
-  const MaJourneeScreen({super.key});
+  final int initialIndex;
+
+  const MaJourneeScreen({super.key, this.initialIndex = 0});
 
   @override
   State<MaJourneeScreen> createState() => _MaJourneeScreenState();
 }
 
 class _MaJourneeScreenState extends State<MaJourneeScreen> {
-  int _selectedIndex = 0;
+  late int _selectedIndex = widget.initialIndex;
+  late final List<Widget> _pages = [
+    _buildHomePage(),
+    const _PlaceholderScreen(
+      icon: Icons.headset_mic_outlined,
+      title: 'Support',
+      description: 'Notre équipe sera bientôt disponible.',
+    ),
+    const ActivitesScreen(),
+    const _PlaceholderScreen(
+      icon: Icons.account_balance_wallet_outlined,
+      title: 'Portefeuille',
+      description: 'Vos revenus et paiements seront disponibles ici.',
+    ),
+    const _PlaceholderScreen(
+      icon: Icons.person_outline,
+      title: 'Compte',
+      description: 'La gestion de votre profil sera bientôt disponible.',
+    ),
+  ];
 
   void _onNavigationTap(int index) {
+    if (index < 0 || index >= _pages.length) return;
+
     setState(() {
       _selectedIndex = index;
     });
+  }
 
-    if (index != 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            index == 1
-                ? 'La page Support sera bientôt disponible.'
-                : index == 2
-                ? 'La page Activités sera bientôt disponible.'
-                : 'La page Compte sera bientôt disponible.',
+  Widget _buildHomePage() {
+    return Stack(
+      children: [
+        const Positioned.fill(child: _MapBackground()),
+
+        Positioned(
+          top: 12,
+          left: 18,
+          right: 18,
+          child: Text(
+            'Ma Journée',
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: AppColors.ink,
+            ),
           ),
         ),
-      );
 
-      setState(() {
-        _selectedIndex = 0;
-      });
-    }
-  }
+        Positioned(top: 55, left: 18, right: 18, child: _buildMealsCard()),
 
-  void _scannerRepas() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Le scanner des repas sera bientôt disponible.'),
-      ),
-    );
-  }
+        const Positioned.fill(top: 145, child: _RoutePainterWidget()),
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  const Positioned.fill(child: _MapBackground()),
-
-                  Positioned(
-                    top: 12,
-                    left: 18,
-                    right: 18,
-                    child: Text(
-                      'Ma Journée',
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ),
-
-                  Positioned(
-                    top: 55,
-                    left: 18,
-                    right: 18,
-                    child: _buildMealsCard(),
-                  ),
-
-                  const Positioned.fill(top: 145, child: _RoutePainterWidget()),
-
-                  Positioned(
-                    bottom: 20,
-                    left: 18,
-                    right: 18,
-                    child: _buildScannerCard(),
-                  ),
-                ],
-              ),
-            ),
-
-            _buildBottomNavigation(),
-          ],
-        ),
-      ),
+        Positioned(bottom: 20, left: 18, right: 18, child: _buildScannerCard()),
+      ],
     );
   }
 
@@ -154,7 +130,14 @@ class _MaJourneeScreenState extends State<MaJourneeScreen> {
         SizedBox(
           width: 230,
           child: ElevatedButton.icon(
-            onPressed: _scannerRepas,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ScannerRepasScreen(),
+                ),
+              );
+            },
             icon: const Icon(
               Icons.qr_code_scanner,
               color: Colors.white,
@@ -198,66 +181,78 @@ class _MaJourneeScreenState extends State<MaJourneeScreen> {
     );
   }
 
-  Widget _buildBottomNavigation() {
-    final items = [
-      _NavigationItem(Icons.home_rounded, 'Accueil'),
-      _NavigationItem(Icons.headset_mic_outlined, 'Support'),
-      _NavigationItem(Icons.calendar_month_outlined, 'Activités'),
-      _NavigationItem(Icons.person_outline, 'Compte'),
-    ];
-
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (index) {
-          final item = items[index];
-          final selected = _selectedIndex == index;
-
-          return InkWell(
-            onTap: () => _onNavigationTap(index),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 21,
-                    color: selected ? AppColors.olive : AppColors.muted,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: selected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: selected ? AppColors.olive : AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(index: _selectedIndex, children: _pages),
             ),
-          );
-        }),
+            LivreurBottomNavigation(
+              selectedIndex: _selectedIndex,
+              onTap: _onNavigationTap,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _NavigationItem {
+class _PlaceholderScreen extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final String title;
+  final String description;
 
-  const _NavigationItem(this.icon, this.label);
+  const _PlaceholderScreen({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.canvas,
+      width: double.infinity,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppColors.tint,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(icon, size: 42, color: AppColors.olive),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                description,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _MapBackground extends StatelessWidget {
@@ -273,6 +268,7 @@ class _MapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final background = Paint()..color = const Color(0xFFE8F0E9);
+
     canvas.drawRect(Offset.zero & size, background);
 
     final road = Paint()
@@ -285,31 +281,28 @@ class _MapPainter extends CustomPainter {
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
-    final path1 = Path()
-      ..moveTo(size.width * 0.12, 0)
-      ..lineTo(size.width * 0.15, size.height);
+    final paths = [
+      Path()
+        ..moveTo(size.width * 0.12, 0)
+        ..lineTo(size.width * 0.15, size.height),
+      Path()
+        ..moveTo(size.width * 0.52, 0)
+        ..lineTo(size.width * 0.57, size.height),
+      Path()
+        ..moveTo(size.width * 0.84, 0)
+        ..lineTo(size.width * 0.82, size.height),
+      Path()
+        ..moveTo(0, size.height * 0.25)
+        ..lineTo(size.width, size.height * 0.28),
+      Path()
+        ..moveTo(0, size.height * 0.56)
+        ..lineTo(size.width, size.height * 0.54),
+      Path()
+        ..moveTo(0, size.height * 0.83)
+        ..lineTo(size.width, size.height * 0.80),
+    ];
 
-    final path2 = Path()
-      ..moveTo(size.width * 0.52, 0)
-      ..lineTo(size.width * 0.57, size.height);
-
-    final path3 = Path()
-      ..moveTo(size.width * 0.84, 0)
-      ..lineTo(size.width * 0.82, size.height);
-
-    final path4 = Path()
-      ..moveTo(0, size.height * 0.25)
-      ..lineTo(size.width, size.height * 0.28);
-
-    final path5 = Path()
-      ..moveTo(0, size.height * 0.56)
-      ..lineTo(size.width, size.height * 0.54);
-
-    final path6 = Path()
-      ..moveTo(0, size.height * 0.83)
-      ..lineTo(size.width, size.height * 0.80);
-
-    for (final path in [path1, path2, path3, path4, path5, path6]) {
+    for (final path in paths) {
       canvas.drawPath(path, road);
       canvas.drawPath(path, thinRoad);
     }
@@ -369,19 +362,11 @@ class _RoutePainter extends CustomPainter {
 
     _drawDashedPath(canvas, route, routePaint);
 
-    final startPaint = Paint()..color = Colors.blue;
+    final start = Offset(size.width * 0.26, size.height * 0.10);
 
-    canvas.drawCircle(
-      Offset(size.width * 0.26, size.height * 0.10),
-      5,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(start, 5, Paint()..color = Colors.white);
 
-    canvas.drawCircle(
-      Offset(size.width * 0.26, size.height * 0.10),
-      3,
-      startPaint,
-    );
+    canvas.drawCircle(start, 3, Paint()..color = Colors.blue);
 
     final destination = Offset(size.width * 0.61, size.height * 0.38);
 
@@ -406,9 +391,7 @@ class _RoutePainter extends CustomPainter {
 
       while (distance < metric.length) {
         final end = (distance + 6).clamp(0.0, metric.length);
-
         canvas.drawPath(metric.extractPath(distance, end), paint);
-
         distance += 10;
       }
     }

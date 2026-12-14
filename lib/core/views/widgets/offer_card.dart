@@ -30,7 +30,7 @@ class OfferCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 165,
+        height: 100,
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(12),
@@ -52,19 +52,17 @@ class OfferCard extends StatelessWidget {
                     child: const Icon(
                       Icons.restaurant,
                       color: AppColors.olive,
-                      size: 45,
+                      size: 35,
                     ),
                   );
                 },
               ),
             ),
+
             Expanded(
               flex: 5,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 10,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -77,7 +75,7 @@ class OfferCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
-                              fontSize: 20,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
@@ -87,33 +85,39 @@ class OfferCard extends StatelessWidget {
                           Text(
                             'Premium',
                             style: GoogleFonts.poppins(
-                              fontSize: 13,
+                              fontSize: 10,
                               color: AppColors.olive,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 7),
+
+                    const SizedBox(height: 5),
+
                     Text(
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        height: 1.4,
+                        fontSize: 11,
+                        height: 1.3,
                         color: AppColors.muted,
                       ),
                     ),
+
                     const Spacer(),
+
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
                           child: Text(
                             price,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
-                              fontSize: 20,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppColors.ink,
                             ),
@@ -122,9 +126,11 @@ class OfferCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             bonus,
+                            maxLines: 1,
                             textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
-                              fontSize: 15,
+                              fontSize: 11,
                               color: AppColors.red,
                               fontWeight: FontWeight.w700,
                             ),

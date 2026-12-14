@@ -95,49 +95,31 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
   }
 
   // CARTE DE LIVRAISON
+
   Widget _buildMap() {
     return Container(
       width: double.infinity,
       color: const Color(0xFFE8F0E8),
       child: Stack(
         children: [
+          // CARTE INTERACTIVE : TOUJOURS VISIBLE
           Positioned.fill(
             child: TrackingMapWidget(
               onLocationChanged: (adresse) {
                 if (!mounted) return;
-
                 setState(() {
                   selectedAddress = adresse;
-                  addressController.text = adresse.address;
-                  addressSuggestions = [];
                 });
               },
             ),
           ),
 
-          // EN-TÊTE SUR LA CARTE
-          Positioned(top: 26, left: 10, right: 10, child: _buildHeader()),
-
-          // POSITION DE DÉPART
+          // REPÈRE CENTRAL
           const Positioned(
-            left: 48,
-            top: 90,
-            child: CircleAvatar(
-              radius: 6,
-              backgroundColor: Colors.white,
-              child: CircleAvatar(
-                radius: 4,
-                backgroundColor: Color(0xFF4396D8),
-              ),
-            ),
-          ),
-
-          // REPÈRE DE LIVRAISON
-          Positioned(
             left: 0,
             right: 0,
-            top: MediaQuery.of(context).size.height * 0.25,
-            child: const IgnorePointer(
+            top: 100,
+            child: IgnorePointer(
               child: Icon(
                 Icons.location_on,
                 size: 45,
@@ -146,29 +128,34 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
             ),
           ),
 
-          // PANNEAU INFÉRIEUR
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.72,
-              ),
-              padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFCFCFA),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          // PANNEAU INFÉRIEUR DÉPLAÇABLE
+          DraggableScrollableSheet(
+            initialChildSize: 0.43,
+            minChildSize: 0.20,
+            maxChildSize: 0.82,
+            snap: true,
+            snapSizes: const [0.20, 0.43, 0.82],
+            builder: (context, scrollController) {
+              return Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFCFCFA),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 12,
+                      offset: Offset(0, -3),
+                    ),
+                  ],
+                ),
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
                   children: [
-                    // INDICATEUR
+                    // POIGNÉE DE GLISSEMENT
                     Center(
                       child: Container(
-                        width: 36,
+                        width: 38,
                         height: 4,
                         decoration: BoxDecoration(
                           color: AppColors.border,
@@ -179,7 +166,6 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
 
                     const SizedBox(height: 12),
 
-                    // TITRE
                     Text(
                       'Où livrer le repas ?',
                       style: AppTextStyles.section.copyWith(
@@ -193,16 +179,79 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                     Text(
                       'Glissez la fiche ou déplacez la carte.',
                       style: AppTextStyles.body.copyWith(
-                        fontSize: 8,
+                        fontSize: 9,
                         color: AppColors.muted,
                       ),
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
 
                     // POINT DE REMISE
                     Text(
                       'POINT DE REMISE',
+                      style: AppTextStyles.body.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+
+                    const SizedBox(height: 7),
+
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAF7),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            color: AppColors.authGreen,
+                            size: 21,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selectedAddress?.name ?? 'Lieu de livraison',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF172B18),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  selectedAddress?.address ??
+                                      'Localisation à confirmer sur la carte',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // PRÉCISION DE REMISE
+                    Text(
+                      'Précision de remise',
                       style: AppTextStyles.body.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -210,303 +259,100 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                       ),
                     ),
 
+                    const SizedBox(height: 7),
+
                     TextField(
-                      controller: addressController,
+                      controller: precisionController,
+                      style: const TextStyle(fontSize: 12),
                       decoration: InputDecoration(
-                        hintText: 'Rechercher un lieu, quartier, rue...',
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: AppColors.authGreen,
-                        ),
-                        suffixIcon: isSearching
-                            ? const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : null,
+                        hintText: 'Réception, entrée principale',
+                        hintStyle: const TextStyle(fontSize: 11),
                         filled: true,
                         fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 13,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(13),
                           borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
-
-                      onChanged: (value) async {
-                        if (value.trim().length < 3) {
-                          setState(() {
-                            addressSuggestions = [];
-                            isSearching = false;
-                          });
-                          return;
-                        }
-
-                        setState(() {
-                          isSearching = true;
-                        });
-
-                        try {
-                          final results = await GeocodingService.searchAddress(
-                            value,
-                          );
-
-                          if (!mounted || addressController.text != value)
-                            return;
-
-                          setState(() {
-                            addressSuggestions = results;
-                            isSearching = false;
-                          });
-
-                          debugPrint(
-                            'Suggestions trouvées : ${results.length}',
-                          );
-                        } catch (e) {
-                          if (!mounted || addressController.text != value)
-                            return;
-
-                          setState(() {
-                            addressSuggestions = [];
-                            isSearching = false;
-                          });
-
-                          debugPrint('Erreur recherche adresse : $e');
-                        }
-                      },
                     ),
 
-                    // SUGGESTIONS D'ADRESSES
-                    if (addressSuggestions.isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(top: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: addressSuggestions.map((address) {
-                            return ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.location_on_outlined,
-                                color: AppColors.authGreen,
-                              ),
-                              title: Text(
-                                address.name,
-                                style: AppTextStyles.body.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Text(
-                                address.address,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.body.copyWith(
-                                  fontSize: 9,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                              onTap: () {
-                                setState(() {
-                                  selectedAddress = address;
-                                  addressController.text = address.address;
-                                  addressSuggestions = [];
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
+                    const SizedBox(height: 12),
+
+                    // ÉTAGE / PORTE
+                    Text(
+                      'Étage / porte (facultatif)',
+                      style: AppTextStyles.body.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
                       ),
+                    ),
 
-                    const SizedBox(height: 14),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 7),
 
-                    // CARTE ADRESSE CLIQUABLE
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          showAddressDetails = !showAddressDetails;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(13),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAF7),
+                    TextField(
+                      controller: etageController,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: InputDecoration(
+                        hintText: '—',
+                        hintStyle: const TextStyle(fontSize: 11),
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 13,
+                        ),
+                        border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              color: AppColors.authGreen,
-                              size: 19,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    selectedAddress?.name ??
-                                        'Aucun lieu sélectionné',
-                                    style: AppTextStyles.body.copyWith(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    selectedAddress?.address ?? 'Recherchez ou sélectionnez votre adresse',
-                                    style: AppTextStyles.body.copyWith(
-                                      fontSize: 7,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              showAddressDetails
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              color: AppColors.authGreen,
-                              size: 20,
-                            ),
-                          ],
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
                     ),
 
-                    // DÉTAILS DE L'ADRESSE
-                    if (showAddressDetails) ...[
-                      const SizedBox(height: 18),
+                    const SizedBox(height: 12),
 
-                      // PRÉCISION DE REMISE
-                      Text(
-                        'Précision de remise',
-                        style: AppTextStyles.body.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.muted,
-                        ),
+                    Text(
+                      'Jusqu’à 10 % de réduction selon le point',
+                      style: AppTextStyles.body.copyWith(
+                        fontSize: 9,
+                        color: AppColors.olive,
                       ),
+                    ),
 
-                      const SizedBox(height: 8),
+                    const SizedBox(height: 12),
 
-                      TextField(
-                        controller: precisionController,
-                        style: AppTextStyles.body.copyWith(fontSize: 13),
-                        decoration: InputDecoration(
-                          hintText: 'Réception, entrée principale',
-                          filled: true,
-                          fillColor: AppColors.white,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 20,
+                    // CONFIRMER
+                    SizedBox(
+                      height: 44,
+                      child: ElevatedButton(
+                        onPressed: selectedAddress == null
+                            ? null
+                            : () => widget.onConfirm(selectedAddress!),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF063B2B),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
                           ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
-                            ),
+                        ),
+                        child: const Text(
+                          'Confirmer cette adresse',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-
-                      const SizedBox(height: 16),
-
-                      // ÉTAGE / PORTE
-                      Text(
-                        'Étage / porte (facultatif)',
-                        style: AppTextStyles.body.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.muted,
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      TextField(
-                        controller: etageController,
-                        style: AppTextStyles.body.copyWith(fontSize: 13),
-                        decoration: InputDecoration(
-                          hintText: '—',
-                          filled: true,
-                          fillColor: AppColors.white,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 20,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // RÉDUCTION
-                      Text(
-                        'Jusqu’à 10 % de réduction selon le point',
-                        style: AppTextStyles.body.copyWith(
-                          fontSize: 11,
-                          color: AppColors.olive,
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // CONFIRMATION
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: selectedAddress == null
-                              ? null
-                              : () => widget.onConfirm(selectedAddress!),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF063B2B),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                          ),
-                          child: const Text(
-                            'Confirmer cette adresse',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),

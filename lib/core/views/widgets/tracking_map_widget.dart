@@ -30,14 +30,17 @@ class TrackingMapWidget extends StatefulWidget {
 
 class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   RouteResult? route;
-
   String? routeError;
-
   bool isLoading = true;
 
   MapController? mapController;
 
+  // Requêtes d'itinéraire.
   int requestId = 0;
+
+  // Requêtes indépendantes de géocodage.
+  int selectionRequestId = 0;
+  Timer? selectionDebounce;
 
   // Simulation côté client.
   Timer? simulationTimer;
@@ -47,9 +50,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   final LivreurLocationService locationService = LivreurLocationService();
 
   geo.Position? positionGps;
-
   Geographic? dernierePositionItineraire;
-
   bool arriveeSignalee = false;
 
   static const Geographic restaurant = Geographic(lon: 1.2150, lat: 6.1350);
@@ -62,11 +63,9 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   }
 
   bool get isSelectionMode => widget.onLocationChanged != null;
-
   bool get isDriverMode => widget.modeLivreur;
 
   Geographic? get positionLivreur {
-    // Position GPS réelle du livreur.
     if (isDriverMode) {
       if (positionGps == null) return null;
 
@@ -76,13 +75,11 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
       );
     }
 
-    // Position simulée côté client.
     if (route == null || route!.coordinates.isEmpty) {
       return null;
     }
 
     final lastIndex = route!.coordinates.length - 1;
-
     final index = (progression * lastIndex).round().clamp(0, lastIndex);
 
     return Geographic(
@@ -224,7 +221,6 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
         if (progression >= 1) {
           progression = 1;
           timer.cancel();
-
           widget.onLivreurArrive?.call();
         }
       });
@@ -311,7 +307,6 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
     if (!mounted) return;
 
     final currentRequest = ++requestId;
-
     dernierePositionItineraire = depart;
 
     setState(() {
@@ -367,10 +362,23 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   // SELECTION D'ADRESSE
   // ==================================================
 
-  Future<void> rechercherAdresseDuCentre(Geographic position) async {
+  /// Attend un court instant avant de lancer le géocodage.
+  /// Cela évite plusieurs appels pendant les mouvements rapides de la carte.
+  void programmerRechercheAdresse(Geographic position) {
     if (!isSelectionMode) return;
 
-    final currentRequest = ++requestId;
+    selectionDebounce?.cancel();
+
+    selectionDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      unawaited(rechercherAdresse(position));
+    });
+  }
+
+  Future<void> rechercherAdresse(Geographic position) async {
+    if (!isSelectionMode) return;
+
+    final currentRequest = ++selectionRequestId;
 
     try {
       final adresse = await GeocodingService.reverseGeocode(
@@ -378,15 +386,17 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
         longitude: position.lon,
       );
 
-      if (!mounted || currentRequest != requestId) return;
+      if (!mounted || currentRequest != selectionRequestId) return;
 
       widget.onLocationChanged?.call(adresse);
 
-      setState(() {
-        routeError = null;
-      });
+      if (routeError != null) {
+        setState(() {
+          routeError = null;
+        });
+      }
     } catch (e) {
-      if (!mounted || currentRequest != requestId) return;
+      if (!mounted || currentRequest != selectionRequestId) return;
 
       setState(() {
         routeError = 'Impossible de retrouver cette adresse.';
@@ -396,6 +406,19 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
     }
   }
 
+  /// Récupère les coordonnées situées sous la pointe du repère central.
+  void rechercherAdresseSousRepere(
+    MapController controller,
+    double largeur,
+    double markerY,
+  ) {
+    if (!isSelectionMode) return;
+
+    final position = controller.toLngLat(Offset(largeur / 2, markerY + 42));
+
+    programmerRechercheAdresse(position);
+  }
+
   // ==================================================
   // LIBERATION DES RESSOURCES
   // ==================================================
@@ -403,6 +426,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   @override
   void dispose() {
     simulationTimer?.cancel();
+    selectionDebounce?.cancel();
     locationService.dispose();
 
     super.dispose();
@@ -431,23 +455,32 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                     zoom: 13,
                   ),
                 ),
+
                 onMapCreated: (controller) {
                   mapController = controller;
                 },
+
+                // L'utilisateur touche directement la carte.
+                onClick: (event) {
+                  if (!isSelectionMode) return;
+                  programmerRechercheAdresse(event.point);
+                },
+
+                // L'utilisateur déplace la carte sous le repère fixe.
                 onCameraMoveEnd: (event) {
                   if (!isSelectionMode) return;
 
                   final controller = mapController;
                   if (controller == null) return;
 
-                  final position = controller.toLngLat(
-                    Offset(constraints.maxWidth / 2, markerY + 42),
+                  rechercherAdresseSousRepere(
+                    controller,
+                    constraints.maxWidth,
+                    markerY,
                   );
-
-                  rechercherAdresseDuCentre(position);
                 },
+
                 layers: <Layer<Feature<Geometry>>>[
-                  // Tracé de l'itinéraire.
                   if (!isSelectionMode && route != null)
                     PolylineLayer(
                       polylines: [
@@ -466,7 +499,6 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                       width: const Expression.literal(5),
                     ),
 
-                  // Marqueurs du restaurant et du client.
                   if (!isSelectionMode && !isDriverMode)
                     MarkerLayer(
                       points: [
@@ -485,7 +517,6 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                       textField: const Expression.literal(''),
                     ),
 
-                  // Marqueur de destination côté livreur.
                   if (!isSelectionMode && isDriverMode)
                     MarkerLayer(
                       points: [
@@ -503,7 +534,6 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                       textField: const Expression.literal(''),
                     ),
 
-                  // Position réelle ou simulée du livreur.
                   if (!isSelectionMode && positionLivreur != null)
                     MarkerLayer(
                       points: [Feature(geometry: Point(positionLivreur!))],
@@ -518,7 +548,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
               ),
             ),
 
-            // Repère central du mode sélection d'adresse.
+            // Repère central fixe du mode sélection d'adresse.
             if (isSelectionMode)
               Positioned(
                 top: markerY,
@@ -533,7 +563,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                 ),
               ),
 
-            // Chargement.
+            // Chargement de l'itinéraire.
             if (!isSelectionMode && isLoading)
               const Positioned(
                 top: 12,

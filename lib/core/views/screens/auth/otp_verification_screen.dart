@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
-import 'package:manne_royale/core/views/screens/livreur/livreur_home_screen.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -63,18 +62,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         const SnackBar(content: Text('Veuillez saisir les 6 chiffres.')),
       );
       return;
-    }
-
-    if (_otpCode == developmentOtp) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const LivreurHomeScreen()),
-        (route) => false,
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Code incorrect. Réessayez.')),
-      );
     }
   }
 

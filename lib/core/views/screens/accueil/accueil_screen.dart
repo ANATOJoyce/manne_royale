@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+
 import 'package:manne_royale/core/services/geocoding_service.dart';
 import 'package:manne_royale/core/views/screens/notification/notification_screen.dart';
 import 'package:manne_royale/core/views/screens/account/account_screen.dart';
-
 import 'package:manne_royale/core/views/screens/support/support_screen.dart';
-
 import 'package:manne_royale/core/views/screens/portefeuille/portefeuille_screen.dart';
 import 'package:manne_royale/core/views/screens/activity/activity_screen.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
@@ -21,12 +20,14 @@ import 'package:manne_royale/core/views/screens/commande_approuve/commande_appro
 
 class AccueilScreen extends StatefulWidget {
   const AccueilScreen({super.key});
+
   @override
   State<AccueilScreen> createState() => _AccueilScreenState();
 }
 
 class _AccueilScreenState extends State<AccueilScreen> {
   int selectedIndex = 0;
+
   bool isShowingAvisLivraison = false;
   bool commandeEnCours = true;
 
@@ -34,9 +35,11 @@ class _AccueilScreenState extends State<AccueilScreen> {
     {'nom': 'Manne Prince', 'prix': '2 200 F'},
     {'nom': 'Manne Pèlerin', 'prix': '1 000 F'},
   ];
+
   AddressResult? adresseLivraison;
 
   String selectedCategorie = '';
+
   bool isShowingManneDuJour = false;
   bool isShowingDetail = false;
   bool isShowingPanier = false;
@@ -60,9 +63,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
           });
         },
         onOpenPortefeuille: () {
-          setState(() {
-            onItemTapped(3); // Index du PortefeuilleScreen
-          });
+          onItemTapped(3);
         },
       ),
       const SupportScreen(),
@@ -84,170 +85,208 @@ class _AccueilScreenState extends State<AccueilScreen> {
     );
   }
 
+  // ==================================================
+  // NAVIGATION PRINCIPALE
+  // ==================================================
+
   void onItemTapped(int index) {
     if (index < 0 || index >= tabs.length) return;
 
     setState(() {
       selectedIndex = index;
+
+      // Fermer toutes les pages secondaires.
+      isShowingManneDuJour = false;
+      isShowingDetail = false;
+      isShowingPanier = false;
+      isShowingAdresse = false;
+      isShowingPaiement = false;
+      isShowingCommandeApprouvee = false;
       isShowingSuiviCommande = false;
       isShowingAvisLivraison = false;
     });
   }
 
+  // ==================================================
+  // AFFICHAGE
+  // ==================================================
+
   @override
   Widget build(BuildContext context) {
+    final afficherHeader =
+        !isShowingManneDuJour &&
+        !isShowingDetail &&
+        !isShowingPanier &&
+        !isShowingAdresse &&
+        !isShowingPaiement &&
+        !isShowingCommandeApprouvee &&
+        !isShowingSuiviCommande &&
+        !isShowingAvisLivraison;
+
     return Scaffold(
       backgroundColor: AppColors.canvas,
+
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            if (!isShowingManneDuJour &&
-                !isShowingDetail &&
-                !isShowingPanier &&
-                !isShowingAdresse &&
-                !isShowingPaiement &&
-                !isShowingCommandeApprouvee &&
-                //!isShowingSuiviCommande &&
-                !isShowingAvisLivraison)
+            if (afficherHeader)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                 child: buildHeader(),
               ),
 
-            Expanded(
-              child: isShowingDetail
-                  ? DetailPlatScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingDetail = false;
-                        });
-                      },
-                    )
-                  : isShowingCommandeApprouvee
-                  ? CommandeApprouveeScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingCommandeApprouvee = false;
-                          isShowingPaiement = true;
-                        });
-                      },
-                      onTrackOrder: () {
-                        setState(() {
-                          isShowingCommandeApprouvee = false;
-                          isShowingSuiviCommande = true;
-                          selectedIndex = 2;
-                        });
-                      },
-                    )
-                  : isShowingPaiement
-                  ? PaiementScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingPaiement = false;
-                          isShowingAdresse = true;
-                        });
-                      },
-                      onPaymentSuccess: () {
-                        setState(() {
-                          isShowingPaiement = false;
-                          isShowingCommandeApprouvee = true;
-                        });
-                      },
-                    )
-                  : isShowingAdresse
-                  ? AdresseLivraisonScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingAdresse = false;
-                          isShowingPanier = true;
-                        });
-                      },
-                      onConfirm: (adresse) {
-                        setState(() {
-                          adresseLivraison = adresse;
-                          isShowingAdresse = false;
-                          isShowingPaiement = true;
-                        });
-                      },
-                    )
-                  : isShowingPanier
-                  ? PanierScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingPanier = false;
-                          isShowingManneDuJour = true;
-                        });
-                      },
-                      onChooseAddress: () {
-                        setState(() {
-                          isShowingPanier = false;
-                          isShowingAdresse = true;
-                        });
-                      },
-                    )
-                  : isShowingManneDuJour
-                  ? ManneDuJourScreen(
-                      categorie: selectedCategorie,
-                      onBack: () {
-                        setState(() {
-                          isShowingManneDuJour = false;
-                        });
-                      },
-                      onOpenDetail: () {
-                        setState(() {
-                          isShowingDetail = true;
-                        });
-                      },
-                      onOpenPanier: () {
-                        setState(() {
-                          isShowingManneDuJour = false;
-                          isShowingPanier = true;
-                        });
-                      },
-                    )
-                  : isShowingAvisLivraison
-                  ? AvisLivraisonScreen(
-                      onBack: () {
-                        setState(() {
-                          isShowingAvisLivraison = false;
-                          selectedIndex = 2;
-                        });
-                      },
-                    )
-                  : isShowingSuiviCommande
-                  ? CommandeScreen(
-                      adresseLivraison: adresseLivraison,
-                      onDeliveryConfirmed: () {
-                        setState(() {
-                          // Ajouter la commande livrée à l'historique
-                          commandesPrecedentes.insert(0, {
-                            'nom': 'Manne Royale',
-                            'prix': '2 200 F',
-                          });
-
-                          // Masquer la commande en cours
-                          commandeEnCours = false;
-
-                          // Actualiser l'onglet Activités
-                          tabs[2] = construireActivityScreen();
-
-                          // Afficher l'écran d'avis
-                          isShowingSuiviCommande = false;
-                          isShowingAvisLivraison = true;
-                        });
-                      },
-                    )
-                  : IndexedStack(index: selectedIndex, children: tabs),
-            ),
+            Expanded(child: _buildCurrentScreen()),
           ],
         ),
       ),
+
       bottomNavigationBar: buildBottomNavBar(),
     );
   }
 
+  Widget _buildCurrentScreen() {
+    if (isShowingDetail) {
+      return DetailPlatScreen(
+        onBack: () {
+          setState(() {
+            isShowingDetail = false;
+          });
+        },
+      );
+    }
+
+    if (isShowingCommandeApprouvee) {
+      return CommandeApprouveeScreen(
+        onBack: () {
+          setState(() {
+            isShowingCommandeApprouvee = false;
+            isShowingPaiement = true;
+          });
+        },
+        onTrackOrder: () {
+          setState(() {
+            isShowingCommandeApprouvee = false;
+            isShowingSuiviCommande = true;
+            selectedIndex = 2;
+          });
+        },
+      );
+    }
+
+    if (isShowingPaiement) {
+      return PaiementScreen(
+        onBack: () {
+          setState(() {
+            isShowingPaiement = false;
+            isShowingAdresse = true;
+          });
+        },
+        onPaymentSuccess: () {
+          setState(() {
+            isShowingPaiement = false;
+            isShowingCommandeApprouvee = true;
+          });
+        },
+      );
+    }
+
+    if (isShowingAdresse) {
+      return AdresseLivraisonScreen(
+        onBack: () {
+          setState(() {
+            isShowingAdresse = false;
+            isShowingPanier = true;
+          });
+        },
+        onConfirm: (adresse) {
+          setState(() {
+            adresseLivraison = adresse;
+            isShowingAdresse = false;
+            isShowingPaiement = true;
+          });
+        },
+      );
+    }
+
+    if (isShowingPanier) {
+      return PanierScreen(
+        onBack: () {
+          setState(() {
+            isShowingPanier = false;
+            isShowingManneDuJour = true;
+          });
+        },
+        onChooseAddress: () {
+          setState(() {
+            isShowingPanier = false;
+            isShowingAdresse = true;
+          });
+        },
+      );
+    }
+
+    if (isShowingManneDuJour) {
+      return ManneDuJourScreen(
+        categorie: selectedCategorie,
+        onBack: () {
+          setState(() {
+            isShowingManneDuJour = false;
+          });
+        },
+        onOpenDetail: () {
+          setState(() {
+            isShowingDetail = true;
+          });
+        },
+        onOpenPanier: () {
+          setState(() {
+            isShowingManneDuJour = false;
+            isShowingPanier = true;
+          });
+        },
+      );
+    }
+
+    if (isShowingAvisLivraison) {
+      return AvisLivraisonScreen(
+        onBack: () {
+          setState(() {
+            isShowingAvisLivraison = false;
+            selectedIndex = 2;
+          });
+        },
+      );
+    }
+
+    if (isShowingSuiviCommande) {
+      return CommandeScreen(
+        adresseLivraison: adresseLivraison,
+        onDeliveryConfirmed: () {
+          setState(() {
+            commandesPrecedentes.insert(0, {
+              'nom': 'Manne Royale',
+              'prix': '2 200 F',
+            });
+
+            commandeEnCours = false;
+
+            tabs[2] = construireActivityScreen();
+
+            isShowingSuiviCommande = false;
+            isShowingAvisLivraison = true;
+          });
+        },
+      );
+    }
+
+    return IndexedStack(index: selectedIndex, children: tabs);
+  }
+
+  // ==================================================
   // EN-TÊTE
+  // ==================================================
+
   Widget buildHeader() {
     return Row(
       children: [
@@ -302,6 +341,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 color: AppColors.olive,
               ),
             ),
+
             Positioned(
               right: 2,
               top: 2,
@@ -329,7 +369,10 @@ class _AccueilScreenState extends State<AccueilScreen> {
     );
   }
 
+  // ==================================================
   // BARRE DE NAVIGATION
+  // ==================================================
+
   Widget buildBottomNavBar() {
     final items = [
       (icon: Icons.home_outlined, label: 'Accueil'),
@@ -344,6 +387,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
         color: AppColors.white,
         border: Border(top: BorderSide(color: AppColors.border, width: 0.8)),
       ),
+
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -356,6 +400,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
               return Expanded(
                 child: InkWell(
                   onTap: () => onItemTapped(index),
+
                   child: Center(
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
@@ -369,6 +414,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                       ),
+
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
