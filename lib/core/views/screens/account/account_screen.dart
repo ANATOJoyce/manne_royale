@@ -1,8 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
+import 'package:manne_royale/core/views/screens/livreur/ma_journee_screen.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
+
+  void _becomeDriver(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const MaJourneeScreen()),
+    );
+  }
+
+  void _logout(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('La déconnexion sera disponible prochainement.'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +102,30 @@ class AccountScreen extends StatelessWidget {
 
               const SizedBox(height: 20),
 
+              const Text(
+                'DEVENIR PARTENAIRE',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.olive,
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              _accountOption(
+                Icons.delivery_dining,
+                'Devenir livreur',
+                onTap: () => _becomeDriver(context),
+                color: AppColors.olive,
+              ),
+
+              const SizedBox(height: 12),
+
               _accountOption(
                 Icons.logout,
                 'Se déconnecter',
                 color: AppColors.red,
+                onTap: () => _logout(context),
               ),
             ],
           ),
@@ -102,31 +138,40 @@ class AccountScreen extends StatelessWidget {
     IconData icon,
     String title, {
     Color color = AppColors.ink,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 21),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: color,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 21),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
               ),
             ),
-          ),
-          const Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.muted),
-        ],
+            const Icon(
+              Icons.arrow_forward_ios,
+              size: 12,
+              color: AppColors.muted,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 
 class OfferCard extends StatelessWidget {
@@ -29,7 +30,7 @@ class OfferCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 100,
+        height: 165,
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(12),
@@ -51,17 +52,19 @@ class OfferCard extends StatelessWidget {
                     child: const Icon(
                       Icons.restaurant,
                       color: AppColors.olive,
-                      size: 35,
+                      size: 45,
                     ),
                   );
                 },
               ),
             ),
-
             Expanded(
               flex: 5,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -73,56 +76,58 @@ class OfferCard extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.poppins(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
                           ),
                         ),
                         if (premium)
-                          const Text(
+                          Text(
                             'Premium',
-                            style: TextStyle(
-                              fontSize: 7,
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
                               color: AppColors.olive,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                       ],
                     ),
-
-                    const SizedBox(height: 3),
-
+                    const SizedBox(height: 7),
                     Text(
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 8,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        height: 1.4,
                         color: AppColors.muted,
                       ),
                     ),
-
                     const Spacer(),
-
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          price,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.ink,
+                        Flexible(
+                          child: Text(
+                            price,
+                            style: GoogleFonts.poppins(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
                           ),
                         ),
-                        Text(
-                          bonus,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            color: AppColors.red,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            bonus,
+                            textAlign: TextAlign.end,
+                            style: GoogleFonts.poppins(
+                              fontSize: 15,
+                              color: AppColors.red,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
-import 'package:manne_royale/core/views/screens/accueil/accueil_screen.dart';
+import 'package:manne_royale/core/views/screens/livreur/livreur_home_screen.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -65,11 +66,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
 
     if (_otpCode == developmentOtp) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Code vérifié avec succès !')),
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LivreurHomeScreen()),
+        (route) => false,
       );
-
-      // Nous ajouterons ici la navigation vers l'écran suivant.
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Code incorrect. Réessayez.')),
@@ -90,10 +91,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             color: AppColors.authGreen,
           ),
           onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const AccueilScreen()),
-            );
+            Navigator.pop(context);
           },
         ),
       ),
@@ -159,7 +157,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       decoration: InputDecoration(
                         counterText: '',
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: AppColors.white,
                         contentPadding: EdgeInsets.zero,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -194,7 +192,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   onPressed: _verifyCode,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.authGreen,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11),
@@ -203,7 +201,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   child: Text(
                     'Vérifier le code',
                     style: AppTextStyles.body.copyWith(
-                      color: Colors.white,
+                      color: AppColors.white,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

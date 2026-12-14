@@ -5,7 +5,7 @@ import 'app_colors.dart';
 
 class AppTextStyles {
   static final TextStyle display = GoogleFonts.poppins(
-    fontSize: 32,
+    fontSize: 50,
     height: 40 / 32,
     fontWeight: FontWeight.w600,
     color: AppColors.ink,

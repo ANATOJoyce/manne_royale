@@ -1,21 +1,27 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:geolocator/geolocator.dart' as geo;
 
 import 'package:manne_royale/core/services/geocoding_service.dart';
 import 'package:manne_royale/core/services/routing_service.dart';
+import 'package:manne_royale/core/services/livreur_location_service.dart';
 
 class TrackingMapWidget extends StatefulWidget {
   final VoidCallback? onLivreurArrive;
   final AddressResult? destination;
   final ValueChanged<AddressResult>? onLocationChanged;
 
+  // Active le GPS réel pour le livreur.
+  final bool modeLivreur;
+
   const TrackingMapWidget({
     super.key,
     this.destination,
     this.onLocationChanged,
     this.onLivreurArrive,
+    this.modeLivreur = false,
   });
 
   @override
@@ -24,14 +30,27 @@ class TrackingMapWidget extends StatefulWidget {
 
 class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   RouteResult? route;
+
   String? routeError;
+
   bool isLoading = true;
 
   MapController? mapController;
+
   int requestId = 0;
 
+  // Simulation côté client.
   Timer? simulationTimer;
   double progression = 0;
+
+  // GPS réel côté livreur.
+  final LivreurLocationService locationService = LivreurLocationService();
+
+  geo.Position? positionGps;
+
+  Geographic? dernierePositionItineraire;
+
+  bool arriveeSignalee = false;
 
   static const Geographic restaurant = Geographic(lon: 1.2150, lat: 6.1350);
 
@@ -44,10 +63,26 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
 
   bool get isSelectionMode => widget.onLocationChanged != null;
 
+  bool get isDriverMode => widget.modeLivreur;
+
   Geographic? get positionLivreur {
-    if (route == null || route!.coordinates.isEmpty) return null;
+    // Position GPS réelle du livreur.
+    if (isDriverMode) {
+      if (positionGps == null) return null;
+
+      return Geographic(
+        lon: positionGps!.longitude,
+        lat: positionGps!.latitude,
+      );
+    }
+
+    // Position simulée côté client.
+    if (route == null || route!.coordinates.isEmpty) {
+      return null;
+    }
 
     final lastIndex = route!.coordinates.length - 1;
+
     final index = (progression * lastIndex).round().clamp(0, lastIndex);
 
     return Geographic(
@@ -58,11 +93,26 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
 
   double get distanceRestante {
     if (route == null) return 0;
+
+    if (isDriverMode && positionGps != null) {
+      return geo.Geolocator.distanceBetween(
+        positionGps!.latitude,
+        positionGps!.longitude,
+        client.lat,
+        client.lon,
+      );
+    }
+
     return route!.distance * (1 - progression);
   }
 
   int get minutesRestantes {
     if (route == null) return 0;
+
+    if (isDriverMode) {
+      return (route!.duration / 60).ceil();
+    }
+
     return ((route!.duration * (1 - progression)) / 60).ceil();
   }
 
@@ -80,10 +130,15 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   void initState() {
     super.initState();
 
-    if (!isSelectionMode) {
-      chargerItineraire();
-    } else {
+    if (isSelectionMode) {
       isLoading = false;
+      return;
+    }
+
+    if (isDriverMode) {
+      demarrerGPSLivreur();
+    } else {
+      chargerItineraireClient();
     }
   }
 
@@ -91,13 +146,226 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
   void didUpdateWidget(covariant TrackingMapWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (!isSelectionMode &&
-        (oldWidget.destination?.latitude != widget.destination?.latitude ||
-            oldWidget.destination?.longitude !=
-                widget.destination?.longitude)) {
-      chargerItineraire();
+    final destinationChanged =
+        oldWidget.destination?.latitude != widget.destination?.latitude ||
+        oldWidget.destination?.longitude != widget.destination?.longitude;
+
+    if (destinationChanged && !isSelectionMode) {
+      if (isDriverMode && positionGps != null) {
+        unawaited(
+          chargerItineraireLivreur(
+            Geographic(lon: positionGps!.longitude, lat: positionGps!.latitude),
+          ),
+        );
+      } else if (!isDriverMode) {
+        unawaited(chargerItineraireClient());
+      }
     }
   }
+
+  // ==================================================
+  // SUIVI CLIENT
+  // ==================================================
+
+  Future<void> chargerItineraireClient() async {
+    simulationTimer?.cancel();
+
+    final currentRequest = ++requestId;
+
+    setState(() {
+      isLoading = true;
+      routeError = null;
+      route = null;
+      progression = 0;
+    });
+
+    try {
+      final resultat = await RoutingService.getRoute(
+        startLongitude: restaurant.lon,
+        startLatitude: restaurant.lat,
+        endLongitude: client.lon,
+        endLatitude: client.lat,
+      );
+
+      if (!mounted || currentRequest != requestId) return;
+
+      setState(() {
+        route = resultat;
+        isLoading = false;
+      });
+
+      demarrerSimulation();
+    } catch (e) {
+      if (!mounted || currentRequest != requestId) return;
+
+      setState(() {
+        routeError = 'Impossible de calculer le trajet.';
+        isLoading = false;
+      });
+    }
+  }
+
+  void demarrerSimulation() {
+    simulationTimer?.cancel();
+
+    if (route == null || route!.coordinates.length < 2) {
+      return;
+    }
+
+    simulationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+
+      setState(() {
+        progression += 1 / 120;
+
+        if (progression >= 1) {
+          progression = 1;
+          timer.cancel();
+
+          widget.onLivreurArrive?.call();
+        }
+      });
+    });
+  }
+
+  // ==================================================
+  // GPS REEL DU LIVREUR
+  // ==================================================
+
+  Future<void> demarrerGPSLivreur() async {
+    if (widget.destination == null) {
+      setState(() {
+        isLoading = false;
+        routeError = 'Aucune destination de livraison définie.';
+      });
+      return;
+    }
+
+    try {
+      final position = await locationService.obtenirPositionActuelle();
+
+      if (!mounted) return;
+
+      setState(() {
+        positionGps = position;
+        routeError = null;
+      });
+
+      verifierArrivee(position);
+
+      await chargerItineraireLivreur(
+        Geographic(lon: position.longitude, lat: position.latitude),
+      );
+
+      if (!mounted) return;
+
+      await locationService.demarrerSuivi(
+        onPositionChanged: actualiserPositionLivreur,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        routeError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  void actualiserPositionLivreur(geo.Position position) {
+    if (!mounted) return;
+
+    setState(() {
+      positionGps = position;
+    });
+
+    verifierArrivee(position);
+
+    final nouvellePosition = Geographic(
+      lon: position.longitude,
+      lat: position.latitude,
+    );
+
+    if (dernierePositionItineraire == null) {
+      unawaited(chargerItineraireLivreur(nouvellePosition));
+      return;
+    }
+
+    final distance = geo.Geolocator.distanceBetween(
+      dernierePositionItineraire!.lat,
+      dernierePositionItineraire!.lon,
+      nouvellePosition.lat,
+      nouvellePosition.lon,
+    );
+
+    // Recalcul après 100 mètres de déplacement.
+    if (distance >= 100) {
+      unawaited(chargerItineraireLivreur(nouvellePosition));
+    }
+  }
+
+  Future<void> chargerItineraireLivreur(Geographic depart) async {
+    if (!mounted) return;
+
+    final currentRequest = ++requestId;
+
+    dernierePositionItineraire = depart;
+
+    setState(() {
+      isLoading = true;
+      routeError = null;
+    });
+
+    try {
+      final resultat = await RoutingService.getRoute(
+        startLongitude: depart.lon,
+        startLatitude: depart.lat,
+        endLongitude: client.lon,
+        endLatitude: client.lat,
+      );
+
+      if (!mounted || currentRequest != requestId) return;
+
+      setState(() {
+        route = resultat;
+        isLoading = false;
+        routeError = null;
+      });
+    } catch (e) {
+      if (!mounted || currentRequest != requestId) return;
+
+      setState(() {
+        isLoading = false;
+        routeError = 'Impossible de recalculer le trajet.';
+      });
+
+      debugPrint('Erreur itinéraire livreur : $e');
+    }
+  }
+
+  void verifierArrivee(geo.Position position) {
+    if (arriveeSignalee) return;
+
+    final distance = geo.Geolocator.distanceBetween(
+      position.latitude,
+      position.longitude,
+      client.lat,
+      client.lon,
+    );
+
+    // Arrivée à moins de 30 mètres.
+    if (distance <= 30) {
+      arriveeSignalee = true;
+      widget.onLivreurArrive?.call();
+    }
+  }
+
+  // ==================================================
+  // SELECTION D'ADRESSE
+  // ==================================================
 
   Future<void> rechercherAdresseDuCentre(Geographic position) async {
     if (!isSelectionMode) return;
@@ -128,71 +396,21 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
     }
   }
 
-  Future<void> chargerItineraire() async {
-    simulationTimer?.cancel();
-
-    setState(() {
-      isLoading = true;
-      routeError = null;
-      route = null;
-      progression = 0;
-    });
-
-    try {
-      final resultat = await RoutingService.getRoute(
-        startLongitude: restaurant.lon,
-        startLatitude: restaurant.lat,
-        endLongitude: client.lon,
-        endLatitude: client.lat,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        route = resultat;
-        isLoading = false;
-      });
-
-      demarrerSimulation();
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        routeError = 'Impossible de calculer le trajet.';
-        isLoading = false;
-      });
-    }
-  }
-
-  void demarrerSimulation() {
-    simulationTimer?.cancel();
-
-    if (route == null || route!.coordinates.length < 2) return;
-
-    simulationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-
-      setState(() {
-        progression += 1 / 120;
-
-        if (progression >= 1) {
-          progression = 1;
-          timer.cancel();
-
-          widget.onLivreurArrive?.call();
-        }
-      });
-    });
-  }
+  // ==================================================
+  // LIBERATION DES RESSOURCES
+  // ==================================================
 
   @override
   void dispose() {
     simulationTimer?.cancel();
+    locationService.dispose();
+
     super.dispose();
   }
+
+  // ==================================================
+  // AFFICHAGE DE LA CARTE
+  // ==================================================
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +447,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                   rechercherAdresseDuCentre(position);
                 },
                 layers: <Layer<Feature<Geometry>>>[
+                  // Tracé de l'itinéraire.
                   if (!isSelectionMode && route != null)
                     PolylineLayer(
                       polylines: [
@@ -247,11 +466,16 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                       width: const Expression.literal(5),
                     ),
 
-                  if (!isSelectionMode)
+                  // Marqueurs du restaurant et du client.
+                  if (!isSelectionMode && !isDriverMode)
                     MarkerLayer(
                       points: [
                         const Feature(geometry: Point(restaurant)),
-                        Feature(geometry: Point(client)),
+                        Feature(
+                          geometry: Point(
+                            Geographic(lon: client.lon, lat: client.lat),
+                          ),
+                        ),
                       ],
                       icon: const MarkerIcon.iconData(
                         Icons.location_on,
@@ -261,6 +485,25 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                       textField: const Expression.literal(''),
                     ),
 
+                  // Marqueur de destination côté livreur.
+                  if (!isSelectionMode && isDriverMode)
+                    MarkerLayer(
+                      points: [
+                        Feature(
+                          geometry: Point(
+                            Geographic(lon: client.lon, lat: client.lat),
+                          ),
+                        ),
+                      ],
+                      icon: const MarkerIcon.iconData(
+                        Icons.location_on,
+                        color: Colors.red,
+                        size: 42,
+                      ),
+                      textField: const Expression.literal(''),
+                    ),
+
+                  // Position réelle ou simulée du livreur.
                   if (!isSelectionMode && positionLivreur != null)
                     MarkerLayer(
                       points: [Feature(geometry: Point(positionLivreur!))],
@@ -275,6 +518,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
               ),
             ),
 
+            // Repère central du mode sélection d'adresse.
             if (isSelectionMode)
               Positioned(
                 top: markerY,
@@ -289,6 +533,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                 ),
               ),
 
+            // Chargement.
             if (!isSelectionMode && isLoading)
               const Positioned(
                 top: 12,
@@ -296,11 +541,12 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                 child: Card(
                   child: Padding(
                     padding: EdgeInsets.all(10),
-                    child: Text('Calcul de l’itinéraire...'),
+                    child: Text('Actualisation de l’itinéraire...'),
                   ),
                 ),
               ),
 
+            // Informations de trajet.
             if (!isSelectionMode && route != null)
               Positioned(
                 top: 12,
@@ -325,8 +571,10 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                progression >= 1
+                                !isDriverMode && progression >= 1
                                     ? 'Le livreur est arrivé !'
+                                    : isDriverMode
+                                    ? 'Votre livreur est en déplacement'
                                     : 'Votre livreur est en route',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -335,7 +583,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                progression >= 1
+                                !isDriverMode && progression >= 1
                                     ? 'Livraison à destination'
                                     : '$distanceLabel restants • '
                                           '$minutesRestantes min environ',
@@ -350,6 +598,7 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
                 ),
               ),
 
+            // Erreurs.
             if (routeError != null)
               Positioned(
                 top: 12,

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/offer_card.dart';
@@ -27,15 +28,13 @@ class HomeScreen extends StatelessWidget {
             children: [
               _buildWelcome(),
               const SizedBox(height: 12),
-              _buildRoyalBanner(),
+              const RoyalBanner(),
               const SizedBox(height: 8),
               _buildWallet(),
               const SizedBox(height: 8),
               _buildCountdown(),
               const SizedBox(height: 5),
               _buildDailyOffers(),
-
-              // SONDAGE DU JOUR
               const SizedBox(height: 15),
               const DailyPollCard(),
               const SizedBox(height: 15),
@@ -63,34 +62,6 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  // BANNIÈRE ROYAL
-  Widget _buildRoyalBanner() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: AspectRatio(
-        aspectRatio: 752 / 449,
-        child: Image.asset(
-          'assets/images/plan_royal.png',
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return Container(
-              color: const Color(0xFF003B28),
-              alignment: Alignment.center,
-              child: const Text(
-                'Plan Royal',
-                style: TextStyle(
-                  color: AppColors.amber,
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 
@@ -242,7 +213,6 @@ class HomeScreen extends StatelessWidget {
           style: AppTextStyles.section.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 5),
-
         OfferCard(
           image: 'assets/images/menu_spaghetti.jpeg',
           color: AppColors.leaf,
@@ -252,9 +222,7 @@ class HomeScreen extends StatelessWidget {
           bonus: '+200 F',
           onTap: () => onOpenManneDuJour('Pèlerin'),
         ),
-
         const SizedBox(height: 5),
-
         OfferCard(
           image: 'assets/images/menu_riz_arachide.jpeg',
           color: AppColors.olive,
@@ -264,9 +232,7 @@ class HomeScreen extends StatelessWidget {
           bonus: '+280 F',
           onTap: () => onOpenManneDuJour('Prince'),
         ),
-
         const SizedBox(height: 5),
-
         OfferCard(
           image: 'assets/images/menu_poisson_royal.jpeg',
           color: AppColors.ink,
@@ -277,6 +243,188 @@ class HomeScreen extends StatelessWidget {
           premium: true,
           onTap: () => onOpenManneDuJour('Royal'),
         ),
+      ],
+    );
+  }
+}
+
+// ======================================================
+// BANNER ROYAL : CARROUSEL ET AGRANDISSEMENT
+// ======================================================
+
+class RoyalBanner extends StatefulWidget {
+  const RoyalBanner({super.key});
+
+  @override
+  State<RoyalBanner> createState() => _RoyalBannerState();
+}
+
+class _RoyalBannerState extends State<RoyalBanner> {
+  final PageController _pageController = PageController();
+
+  Timer? _timer;
+
+  int _currentIndex = 0;
+
+  final List<String> _images = [
+    'assets/images/plan_royal.png',
+    'assets/images/menu_royal.png',
+    'assets/images/menu_poisson_royal.jpeg',
+    'assets/images/menu_riz_arachide.jpeg',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (_images.length > 1) {
+      _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
+        if (!_pageController.hasClients) return;
+
+        final nextIndex = (_currentIndex + 1) % _images.length;
+
+        _pageController.animateToPage(
+          nextIndex,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  // OUVRIR L'IMAGE EN PLEIN ÉCRAN
+
+  void _ouvrirImage(String image) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          elevation: 12,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 22,
+            vertical: 24,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    image,
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    height: MediaQuery.of(dialogContext).size.height * 0.45,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF003B28),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 25,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Fermer',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: AspectRatio(
+            aspectRatio: 752 / 449,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: _images.length,
+              onPageChanged: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                  onTap: () => _ouvrirImage(_images[index]),
+                  child: Image.asset(
+                    _images[index],
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    // Ne rien afficher si l'image est introuvable.
+                    // Cela évite l'apparition du texte « Plan Royal ».
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+
+        if (_images.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_images.length, (index) {
+              final selected = _currentIndex == index;
+
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: selected ? 20 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.olive : AppColors.border,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              );
+            }),
+          ),
+        ],
       ],
     );
   }
@@ -340,16 +488,14 @@ class _DailyPollCardState extends State<DailyPollCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'QUE VOULEZ-VOUS MANGER AU CA CE LUNDI ?',
+                  'QUE VOULEZ-VOUS MANGER  DEMAIN MIDI ?',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF172B18),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 const Row(
                   children: [
                     Icon(Icons.check_circle, size: 13, color: AppColors.olive),
@@ -367,11 +513,10 @@ class _DailyPollCardState extends State<DailyPollCard> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 17),
-
                 ...List.generate(options.length, (index) {
                   final selectionne = optionSelectionnee == index;
+
                   final pourcentage = totalVotes == 0
                       ? 0.0
                       : votes[index] / totalVotes;
@@ -408,9 +553,7 @@ class _DailyPollCardState extends State<DailyPollCard> {
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 7),
-
                         Padding(
                           padding: const EdgeInsets.only(left: 33),
                           child: ClipRRect(
@@ -429,7 +572,6 @@ class _DailyPollCardState extends State<DailyPollCard> {
                     ),
                   );
                 }),
-
                 const Align(
                   alignment: Alignment.centerRight,
                   child: Text(
@@ -440,9 +582,7 @@ class _DailyPollCardState extends State<DailyPollCard> {
               ],
             ),
           ),
-
           const Divider(height: 1, color: Color(0xFFC6EBC0)),
-
           SizedBox(
             width: double.infinity,
             height: 43,

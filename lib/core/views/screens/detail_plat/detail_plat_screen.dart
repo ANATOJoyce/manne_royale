@@ -227,9 +227,9 @@ class _DetailPlatScreenState extends State<DetailPlatScreen> {
 
   // INFORMATION SUR LE PRIX
   Widget _buildPriceInfo() {
-    return const Text(
-      'Prix actuel. Il sera figé à la confirmation.',
-      style: TextStyle(fontSize: 14, color: AppColors.muted),
+    return const Tooltip(
+      message: 'Le prix actuel sera figé à la confirmation de la commande.',
+      child: Icon(Icons.info_outline, size: 18, color: AppColors.muted),
     );
   }
 
