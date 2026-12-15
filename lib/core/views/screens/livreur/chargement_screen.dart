@@ -7,7 +7,7 @@ import 'package:manne_royale/core/views/widgets/livreur_bottom_navigation.dart';
 class ChargementScreen extends StatefulWidget {
   final int total;
 
-  const ChargementScreen({super.key, this.total = 75});
+  const ChargementScreen({super.key, this.total = 10});
 
   @override
   State<ChargementScreen> createState() => _ChargementScreenState();
@@ -130,7 +130,7 @@ class _ChargementScreenState extends State<ChargementScreen> {
                           Text(
                             _started
                                 ? _lotLabel
-                                : '22 stops · 2 ravitaillements prévus',
+                                : '${widget.total} stops · 2 ravitaillements prévus',
                             style: TextStyle(
                               fontSize: 11,
                               color: counterDark
@@ -143,54 +143,86 @@ class _ChargementScreenState extends State<ChargementScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Zone caméra (placeholder)
+                    // Zone scanner : noire/claire pendant le scan,
+                    // verte avec message quand tout est chargé
                     AspectRatio(
                       aspectRatio: 1,
-                      child: Container(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
                         decoration: BoxDecoration(
-                          color: _started ? AppColors.tint : Colors.black,
+                          color: _complete
+                              ? const Color(0xFF16A34A)
+                              : Colors.black,
                           borderRadius: BorderRadius.circular(18),
                         ),
+                        child: _complete
+                            ? const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_outline,
+                                        size: 56,
+                                        color: Colors.black,
+                                      ),
+                                      SizedBox(height: 14),
+                                      Text(
+                                        'Vous avez chargé l’ensemble de votre chargement avec succès.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : null,
                         // TODO: remplacer par MobileScanner (package mobile_scanner)
                         // et appeler _onLotScanned(nbRepas, 'Lot #...') à la détection
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _complete
-                                ? null
-                                : () {
-                                    // TODO: lancer le scan. Simulation :
-                                    _onLotScanned(
-                                      10,
-                                      'Sac isotherme A · lot #C-18',
-                                    );
-                                  },
-                            style: _darkButtonStyle(),
-                            child: const Text(
-                              'Scanner un lot',
-                              style: _buttonTextStyle,
+                    // Boutons de scan : cachés quand tout est chargé
+                    if (!_complete) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () {
+                                // TODO: lancer le scan. Simulation :
+                                _onLotScanned(
+                                  10,
+                                  'Sac isotherme A · lot #C-18',
+                                );
+                              },
+                              style: _darkButtonStyle(),
+                              child: const Text(
+                                'Scanner un lot',
+                                style: _buttonTextStyle,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _pendingLot > 0 ? _validateLot : null,
-                            style: _darkButtonStyle(),
-                            child: const Text(
-                              'Valider le lot',
-                              style: _buttonTextStyle,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: _pendingLot > 0 ? _validateLot : null,
+                              style: _darkButtonStyle(),
+                              child: const Text(
+                                'Valider le lot',
+                                style: _buttonTextStyle,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
 
                     // Bouton Démarrer : gris -> vert quand tout est scanné
                     Center(

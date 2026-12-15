@@ -19,7 +19,7 @@ class _RoyalBannerState extends State<RoyalBanner> {
 
   final List<String> _images = [
     'assets/images/plan_royal.png',
-    'assets/images/menu_royal.png',
+    'assets/images/menu_mixte_royal.jpeg',
     'assets/images/menu_poisson_royal.jpeg',
     'assets/images/menu_riz_arachide.jpeg',
   ];
@@ -49,8 +49,6 @@ class _RoyalBannerState extends State<RoyalBanner> {
     _pageController.dispose();
     super.dispose();
   }
-
-  // POPUP IMAGE AU CLIC
 
   // POPUP IMAGE AU CLIC
   void _ouvrirImage(String image) {

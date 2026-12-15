@@ -10,6 +10,8 @@ class TourneeItem {
   final int etaMin;
   final String heureCible;
   final int dureeTrajetMin; // utilisé pour le ravitaillement
+  final double latitude;
+  final double longitude;
 
   const TourneeItem({
     required this.id,
@@ -21,12 +23,14 @@ class TourneeItem {
     required this.etaMin,
     required this.heureCible,
     this.dureeTrajetMin = 0,
+    required this.latitude,
+    required this.longitude,
   });
 
   bool get isRavitaillement => type == TourneeItemType.ravitaillement;
 }
 
-const int kPackSize = 25;
+const int kPackSize = 5;
 
 const List<String> _lieux = [
   'Hôtel Concorde',
@@ -34,11 +38,6 @@ const List<String> _lieux = [
   'Marché de Hanoukopé',
   'Clinique Biasa',
   'Résidence Les Palmiers',
-  'Bureau Togocom',
-  'École Sainte Marie',
-  'Restaurant Le Boulevard',
-  'Boutique Adidogomé',
-  'Immeuble Kodjoviakopé',
 ];
 
 const List<String> _adresses = [
@@ -47,14 +46,13 @@ const List<String> _adresses = [
   'Avenue de la Marina',
   'Rue des Hydrocarbures',
   'Avenue Pya',
-  'Rue Kpalimé',
 ];
 
 /// Génère [total] livraisons (1 repas chacune). Avant la dernière livraison
 /// de chaque pack (sauf le dernier), on insère une alerte de ravitaillement.
 /// 75 repas / packs de 25 = 3 packs = 2 ravitaillements.
 List<TourneeItem> genererTourneeSimulee({
-  int total = 75,
+  int total = 5,
   int packSize = kPackSize,
 }) {
   final items = <TourneeItem>[];
@@ -72,8 +70,11 @@ List<TourneeItem> genererTourneeSimulee({
           adresse: 'Entrepôt La Manne',
           repas: 0,
           etaMin: 3,
-          heureCible: '',
+          heureCible: '15H00',
           dureeTrajetMin: 3,
+          // ravitaillement
+          latitude: 6.1350,
+          longitude: 1.2150,
         ),
       );
     }
@@ -93,6 +94,10 @@ List<TourneeItem> genererTourneeSimulee({
         etaMin: 4 + (i % 5),
         heureCible:
             '${h.toString().padLeft(2, '0')}h${m.toString().padLeft(2, '0')}',
+
+        // livraison (points répartis autour du centre de Lomé)
+        latitude: 6.1725 + (((i * 7) % 20) - 10) * 0.0012,
+        longitude: 1.2255 + (((i * 11) % 20) - 10) * 0.0012,
       ),
     );
   }

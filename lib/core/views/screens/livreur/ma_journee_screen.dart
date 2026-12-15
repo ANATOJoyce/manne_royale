@@ -125,10 +125,11 @@ class _MaJourneeScreenState extends State<MaJourneeScreen> {
 
   Widget _buildScannerCard() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: 230,
+          width: 300,
+          height: 80,
           child: ElevatedButton.icon(
             onPressed: () {
               Navigator.push(
@@ -153,7 +154,7 @@ class _MaJourneeScreenState extends State<MaJourneeScreen> {
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.olive,
-              minimumSize: const Size(double.infinity, 48),
+              minimumSize: const Size(double.infinity, 80),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -366,23 +367,9 @@ class _RoutePainter extends CustomPainter {
 
     canvas.drawCircle(start, 5, Paint()..color = Colors.white);
 
-    canvas.drawCircle(start, 3, Paint()..color = Colors.blue);
-
     final destination = Offset(size.width * 0.61, size.height * 0.38);
 
-    final pinPaint = Paint()..color = AppColors.olive;
-
-    canvas.drawCircle(destination, 10, pinPaint);
-
-    final triangle = Path()
-      ..moveTo(destination.dx - 7, destination.dy + 5)
-      ..lineTo(destination.dx + 7, destination.dy + 5)
-      ..lineTo(destination.dx, destination.dy + 17)
-      ..close();
-
-    canvas.drawPath(triangle, pinPaint);
-
-    canvas.drawCircle(destination, 3, Paint()..color = Colors.white);
+    canvas.drawCircle(destination, 5, Paint()..color = Colors.white);
   }
 
   void _drawDashedPath(Canvas canvas, Path path, Paint paint) {

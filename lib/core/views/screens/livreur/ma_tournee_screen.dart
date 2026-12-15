@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:manne_royale/core/data/tournee_simulation.dart';
+import 'package:manne_royale/core/services/geocoding_service.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/views/screens/livreur/activites_screen.dart';
+import 'package:manne_royale/core/views/widgets/tracking_map_widget.dart';
 
 const Color _alertRed = Color(0xFFB4402F);
 const Color _successGreen = Color(0xFF16A34A);
@@ -20,19 +22,33 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
   // Données simulées : 75 repas assignés
   late final List<TourneeItem> _items = genererTourneeSimulee(total: 75);
 
-  // Etat (basé sur l'id des cartes, car les indices changent après chaque livraison)
+  // États basés sur l'id des cartes (les indices changent après chaque livraison)
   String? _expandedIncidentId;
   String? _showIncidentFormId;
   String? _raccourciId; // alerte de ravitaillement passée en mode "raccourci"
 
   final Set<String> _selectedIncidents = {};
 
-  final String _coordinates = '6.20497, 1.18667';
+  // Prochaine étape = première carte de la liste
+  TourneeItem? get _current => _items.isEmpty ? null : _items.first;
+
+  String get _coordinates {
+    final c = _current;
+    if (c == null) return '—';
+    return '${c.latitude.toStringAsFixed(5)}, ${c.longitude.toStringAsFixed(5)}';
+  }
 
   int get _livraisonsRestantes =>
       _items.where((e) => !e.isRavitaillement).length;
 
   int get _packsRestants => (_livraisonsRestantes / kPackSize).ceil();
+
+  AddressResult _toAddress(TourneeItem item) => AddressResult(
+    name: item.lieu,
+    address: item.adresse,
+    latitude: item.latitude,
+    longitude: item.longitude,
+  );
 
   void _copyCoordinates() {
     Clipboard.setData(ClipboardData(text: _coordinates));
@@ -68,7 +84,7 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
         content: Text('Raccourci demandé. Nouvel itinéraire en cours…'),
       ),
     );
-    // TODO: appeler l'API / recalculer l'itinéraire
+    // TODO: appeler RoutingService pour recalculer l'itinéraire
   }
 
   void _refuserRaccourci(TourneeItem item) {
@@ -78,8 +94,8 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // IMPORTANT : les pages sont construites dans build() pour que
-    // setState mette bien à jour l'écran de tournée.
+    // Les pages sont construites dans build() pour que setState
+    // mette bien à jour l'écran de tournée.
     final pages = <Widget>[
       _buildTourneePage(),
       const _LivreurPlaceholderScreen(
@@ -121,127 +137,141 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
 
     return Stack(
       children: [
-        const Positioned.fill(
-          child: CustomPaint(painter: _TourneeMapPainter()),
+        // CARTE REELLE (sous l'en-tête et la barre de coordonnées)
+        Positioned(
+          top: 102,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _current == null
+              ? const SizedBox.shrink()
+              : TrackingMapWidget(
+                  // La clé recrée la carte à chaque nouvelle destination :
+                  // GPS et détection d'arrivée repartent à zéro.
+                  key: ValueKey(_current!.id),
+                  modeLivreur: true,
+                  destination: _toAddress(_current!),
+                  onLivreurArrive: () {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Vous êtes arrivé à destination.'),
+                      ),
+                    );
+                  },
+                ),
         ),
 
         // EN-TETE
         Positioned(
-          top: 12,
-          left: 14,
-          right: 14,
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Ma Tournée',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            color: AppColors.canvas,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            height: 103,
+            child: Column(
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'Packs restant $_packsRestants',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.ink,
+                    const Expanded(
+                      child: Text(
+                        'Ma Tournée',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.ink,
+                        ),
                       ),
                     ),
-                    Text(
-                      'À livrer $_livraisonsRestantes',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.ink,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'Packs restant $_packsRestants',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          Text(
+                            'À livrer $_livraisonsRestantes',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
+                const SizedBox(height: 10),
 
-        // COORDONNEES GPS
-        Positioned(
-          top: 55,
-          left: 12,
-          right: 12,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 5,
+                // COORDONNEES GPS
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.chevron_left, color: AppColors.olive),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _coordinates,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: _copyCoordinates,
+                        child: const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.copy,
+                            color: AppColors.muted,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.chevron_left, color: AppColors.olive),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    _coordinates,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: _copyCoordinates,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(
-                    Icons.copy,
-                    color: AppColors.muted,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
           ),
-        ),
-
-        // INDICATION CARTE
-        const Positioned(
-          top: 112,
-          left: 25,
-          child: Text(
-            'Zone de livraison',
-            style: TextStyle(fontSize: 8, color: AppColors.muted),
-          ),
-        ),
-
-        // ITINERAIRE
-        const Positioned.fill(
-          top: 105,
-          bottom: 220,
-          child: CustomPaint(painter: _RoutePainter()),
         ),
 
         // LOCALISATION
         Positioned(
           right: 17,
-          top: 175,
+          top: 172,
           child: Material(
             color: AppColors.white,
             shape: const CircleBorder(),
@@ -251,7 +281,7 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'La localisation GPS sera connectée prochainement.',
+                      'Le recentrage sur votre position sera connecté prochainement.',
                     ),
                   ),
                 );
@@ -266,42 +296,60 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
           left: 12,
           right: 12,
           bottom: 12,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 2, bottom: 7),
-                child: Text(
-                  'Manne du Jour',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ),
-              if (visibleItems.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Tournée terminée 🎉',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.olive,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.5,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 2, bottom: 7),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.white.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'Manne du Jour',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.ink,
+                        ),
+                      ),
                     ),
                   ),
-                )
-              else
-                for (var i = 0; i < visibleItems.length; i++)
-                  _buildItem(visibleItems[i], i),
-            ],
+                  if (visibleItems.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'Tournée terminée 🎉',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.olive,
+                        ),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < visibleItems.length; i++)
+                      _buildItem(visibleItems[i], i),
+                ],
+              ),
+            ),
           ),
         ),
       ],
@@ -339,7 +387,10 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
           setState(() => _raccourciId = item.id);
           return false;
         },
-        background: _swipeBackground(_successGreen, Icons.alt_route),
+        background: _swipeBackground(
+          const Color.fromARGB(255, 0, 0, 0),
+          Icons.alt_route,
+        ),
         child: _RavitaillementCard(item: item),
       ),
     );
@@ -348,7 +399,7 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
   // CARTE DE LIVRAISON
   Widget _deliveryCard(TourneeItem item, int index) {
     final isExpanded = _expandedIncidentId == item.id;
-    // Seule la 1re carte se glisse (ordre respecté), et pas quand le formulaire est ouvert
+    // Seule la 1re carte se glisse (ordre respecté), pas quand le formulaire est ouvert
     final canSwipe = index == 0 && !isExpanded;
 
     return Column(
@@ -360,7 +411,10 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
               ? DismissDirection.startToEnd
               : DismissDirection.none,
           onDismissed: (_) => _removeItem(item),
-          background: _swipeBackground(_successGreen, Icons.check_circle),
+          background: _swipeBackground(
+            const Color.fromARGB(193, 170, 170, 170),
+            Icons.check_circle,
+          ),
           child: Material(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(10),
@@ -381,7 +435,7 @@ class _MaTourneeScreenState extends State<MaTourneeScreen> {
                       width: 55,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: AppColors.olive,
+                        color: AppColors.leaf,
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Icon(
@@ -774,18 +828,17 @@ class _RavitaillementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        color: _alertRed,
+        color: const Color.fromARGB(255, 255, 255, 255),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
           Container(
-            width: 50,
+            width: 55,
             height: 58,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: const Color.fromARGB(255, 122, 12, 4),
               borderRadius: BorderRadius.circular(9),
             ),
             child: const Icon(
@@ -804,13 +857,13 @@ class _RavitaillementCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: Colors.black,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Durée du trajet : ${item.dureeTrajetMin} min',
-                  style: const TextStyle(fontSize: 10, color: Colors.white70),
+                  style: const TextStyle(fontSize: 10, color: Colors.black87),
                 ),
               ],
             ),
@@ -839,7 +892,7 @@ class _RaccourciCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: _successGreen,
+        color: const Color.fromARGB(255, 255, 255, 255),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -855,7 +908,7 @@ class _RaccourciCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: Colors.black,
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -876,12 +929,17 @@ class _RaccourciCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 const Text(
                   'Gagner 2 min en raccourci ?',
-                  style: TextStyle(fontSize: 11, color: Colors.white),
+                  style: TextStyle(fontSize: 11, color: Colors.black87),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _answerButton('Oui', Colors.white, _successGreen, onOui),
+                    _answerButton(
+                      'Oui',
+                      Colors.green,
+                      const Color.fromARGB(255, 255, 255, 255),
+                      onOui,
+                    ),
                     const SizedBox(width: 10),
                     _answerButton('Non', _alertRed, Colors.white, onNon),
                   ],
@@ -891,8 +949,8 @@ class _RaccourciCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Container(
-            width: 45,
-            height: 53,
+            width: 53,
+            height: 57,
             decoration: BoxDecoration(
               color: AppColors.olive,
               borderRadius: BorderRadius.circular(9),
@@ -982,129 +1040,4 @@ class _LivreurPlaceholderScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-// FOND CARTOGRAPHIQUE
-class _TourneeMapPainter extends CustomPainter {
-  const _TourneeMapPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFFE4EDE3),
-    );
-
-    final buildingPaint = Paint()..color = const Color(0xFFD0DFD0);
-
-    final buildings = [
-      Rect.fromLTWH(size.width * .05, size.height * .20, 60, 55),
-      Rect.fromLTWH(size.width * .55, size.height * .18, 75, 60),
-      Rect.fromLTWH(size.width * .08, size.height * .40, 55, 45),
-      Rect.fromLTWH(size.width * .67, size.height * .42, 65, 55),
-      Rect.fromLTWH(size.width * .12, size.height * .68, 65, 45),
-      Rect.fromLTWH(size.width * .70, size.height * .72, 55, 40),
-    ];
-
-    for (final rect in buildings) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(8)),
-        buildingPaint,
-      );
-    }
-
-    final roadPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 9
-      ..style = PaintingStyle.stroke;
-
-    final roads = [
-      Path()
-        ..moveTo(size.width * .18, 0)
-        ..lineTo(size.width * .18, size.height),
-      Path()
-        ..moveTo(size.width * .43, 0)
-        ..lineTo(size.width * .43, size.height),
-      Path()
-        ..moveTo(size.width * .75, 0)
-        ..lineTo(size.width * .75, size.height),
-      Path()
-        ..moveTo(0, size.height * .28)
-        ..lineTo(size.width, size.height * .28),
-      Path()
-        ..moveTo(0, size.height * .48)
-        ..lineTo(size.width, size.height * .48),
-      Path()
-        ..moveTo(0, size.height * .76)
-        ..lineTo(size.width, size.height * .76),
-    ];
-
-    for (final road in roads) {
-      canvas.drawPath(road, roadPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// TRACE DE LIVRAISON
-class _RoutePainter extends CustomPainter {
-  const _RoutePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final route = Path()
-      ..moveTo(size.width * .24, size.height * .23)
-      ..cubicTo(
-        size.width * .40,
-        size.height * .30,
-        size.width * .43,
-        size.height * .55,
-        size.width * .57,
-        size.height * .70,
-      );
-
-    final routePaint = Paint()
-      ..color = AppColors.olive
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    for (final metric in route.computeMetrics()) {
-      double distance = 0;
-
-      while (distance < metric.length) {
-        final end = (distance + 6).clamp(0.0, metric.length);
-
-        canvas.drawPath(metric.extractPath(distance, end), routePaint);
-
-        distance += 10;
-      }
-    }
-
-    final start = Offset(size.width * .24, size.height * .23);
-
-    canvas.drawCircle(start, 6, Paint()..color = Colors.white);
-
-    canvas.drawCircle(start, 4, Paint()..color = Colors.blue);
-
-    final destination = Offset(size.width * .57, size.height * .70);
-
-    final pinPaint = Paint()..color = AppColors.olive;
-
-    canvas.drawCircle(destination, 12, pinPaint);
-
-    canvas.drawCircle(destination, 4, Paint()..color = Colors.white);
-
-    final pin = Path()
-      ..moveTo(destination.dx - 9, destination.dy + 6)
-      ..lineTo(destination.dx + 9, destination.dy + 6)
-      ..lineTo(destination.dx, destination.dy + 21)
-      ..close();
-
-    canvas.drawPath(pin, pinPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
