@@ -1,13 +1,15 @@
+
 import 'dart:async';
 
-import 'package:manne_royale/core/views/widgets/royal_banner.dart';
 import 'package:flutter/material.dart';
+
+import 'package:manne_royale/core/views/widgets/royal_banner.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/offer_card.dart';
 import 'package:manne_royale/core/views/widgets/daily_poll_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final Function(String) onOpenManneDuJour;
   final VoidCallback onOpenPortefeuille;
 
@@ -16,6 +18,58 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenManneDuJour,
     required this.onOpenPortefeuille,
   });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  // COMPTE À REBOURS
+  Duration _remaining = const Duration(
+    hours: 19,
+    minutes: 59,
+    seconds: 59,
+  );
+
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    _countdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (_remaining.inSeconds <= 0) {
+          timer.cancel();
+          return;
+        }
+
+        setState(() {
+          _remaining -= const Duration(seconds: 1);
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  String get _formattedCountdown {
+    final hours = _remaining.inHours.toString().padLeft(2, '0');
+    final minutes =
+        (_remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds =
+        (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return '$hours:$minutes:$seconds';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +108,10 @@ class HomeScreen extends StatelessWidget {
       children: [
         Text(
           'Bonjour Jean,',
-          style: AppTextStyles.section.copyWith(fontSize: 20, height: 1.3),
+          style: AppTextStyles.section.copyWith(
+            fontSize: 20,
+            height: 1.3,
+          ),
         ),
         Text(
           'Votre expérience, à votre rythme.',
@@ -70,7 +127,10 @@ class HomeScreen extends StatelessWidget {
   // PORTEFEUILLE
   Widget _buildWallet() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 30,
+        vertical: 12,
+      ),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(13),
@@ -85,7 +145,7 @@ class HomeScreen extends StatelessWidget {
                 Text(
                   'MON PORTEFEUILLE',
                   style: AppTextStyles.body.copyWith(
-                    fontSize: 8,
+                    fontSize:10,
                     color: AppColors.muted,
                   ),
                 ),
@@ -115,7 +175,7 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           GestureDetector(
-            onTap: onOpenPortefeuille,
+            onTap: widget.onOpenPortefeuille,
             child: Container(
               width: 34,
               height: 34,
@@ -123,7 +183,11 @@ class HomeScreen extends StatelessWidget {
                 color: AppColors.olive,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 23),
+              child: const Icon(
+                Icons.add,
+                color: Colors.white,
+                size: 23,
+              ),
             ),
           ),
         ],
@@ -134,7 +198,10 @@ class HomeScreen extends StatelessWidget {
   // ANNULATION ET COMPTE À REBOURS
   Widget _buildCountdown() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 30,
+        vertical: 12,
+      ),
       decoration: BoxDecoration(
         color: AppColors.canvas,
         borderRadius: BorderRadius.circular(12),
@@ -144,7 +211,11 @@ class HomeScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.check, size: 12, color: AppColors.olive),
+              const Icon(
+                Icons.check,
+                size: 12,
+                color: AppColors.olive,
+              ),
               Expanded(
                 child: Text(
                   'Annulation gratuite jusqu’à 23H59',
@@ -155,14 +226,21 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 2,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFCE9E8),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.trending_up, size: 10, color: AppColors.red),
+                    Icon(
+                      Icons.trending_up,
+                      size: 10,
+                      color: AppColors.red,
+                    ),
                     SizedBox(width: 3),
                     Text(
                       'Prix évolutif',
@@ -180,11 +258,15 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.access_time, color: AppColors.olive, size: 24),
+              const Icon(
+                Icons.access_time,
+                color: AppColors.olive,
+                size: 24,
+              ),
               const SizedBox(width: 8),
-              const Text(
-                '19:59:59',
-                style: TextStyle(
+              Text(
+                _formattedCountdown,
+                style: const TextStyle(
                   color: AppColors.muted,
                   fontSize: 17,
                   fontWeight: FontWeight.w300,
@@ -194,7 +276,7 @@ class HomeScreen extends StatelessWidget {
               Text(
                 'Tarif normal · 12h00 – 15h00',
                 style: AppTextStyles.body.copyWith(
-                  fontSize: 7,
+                  fontSize: 8,
                   color: AppColors.muted,
                 ),
               ),
@@ -212,7 +294,9 @@ class HomeScreen extends StatelessWidget {
       children: [
         Text(
           'Manne du Jour',
-          style: AppTextStyles.section.copyWith(fontSize: 15),
+          style: AppTextStyles.section.copyWith(
+            fontSize: 15,
+          ),
         ),
         const SizedBox(height: 10),
         OfferCard(
@@ -222,7 +306,7 @@ class HomeScreen extends StatelessWidget {
           description: 'Menu très rapide et bien préparé',
           price: '1 000 F',
           bonus: '+200 F',
-          onTap: () => onOpenManneDuJour('Pèlerin'),
+          onTap: () => widget.onOpenManneDuJour('Pèlerin'),
         ),
         const SizedBox(height: 5),
         OfferCard(
@@ -232,7 +316,7 @@ class HomeScreen extends StatelessWidget {
           description: 'Portion riche variée et bien soignée',
           price: '2 200 F',
           bonus: '+280 F',
-          onTap: () => onOpenManneDuJour('Prince'),
+          onTap: () => widget.onOpenManneDuJour('Prince'),
         ),
         const SizedBox(height: 5),
         OfferCard(
@@ -243,7 +327,7 @@ class HomeScreen extends StatelessWidget {
           price: '7 500 F',
           bonus: '+400 F',
           premium: true,
-          onTap: () => onOpenManneDuJour('Royal'),
+          onTap: () => widget.onOpenManneDuJour('Royal'),
         ),
       ],
     );

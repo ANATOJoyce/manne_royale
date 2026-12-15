@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
+import 'package:manne_royale/core/views/screens/accueil/accueil_screen.dart';
+import 'package:manne_royale/core/views/screens/livreur/logout_screen.dart';
 import 'package:manne_royale/core/views/screens/livreur/ma_tournee_screen.dart';
 import 'package:manne_royale/core/views/screens/livreur/activites_screen.dart';
 import 'package:manne_royale/core/views/screens/livreur/scanner_repas_screen.dart';
@@ -29,10 +31,13 @@ class _MaJourneeScreenState extends State<MaJourneeScreen> {
       title: 'Portefeuille',
       description: 'Vos revenus et paiements seront disponibles ici.',
     ),
-    const _PlaceholderScreen(
-      icon: Icons.person_outline,
-      title: 'Compte',
-      description: 'La gestion de votre profil sera bientôt disponible.',
+    LogoutScreen(
+      onLogout: () {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const AccueilScreen()),
+          (route) => false,
+        );
+      },
     ),
   ];
 

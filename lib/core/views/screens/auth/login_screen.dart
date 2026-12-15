@@ -1,7 +1,10 @@
+
 import 'package:flutter/material.dart';
+
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/screens/auth/register_screen.dart';
+import 'package:manne_royale/core/views/screens/livreur/ma_journee_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,10 +17,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController _phoneController = TextEditingController();
-
   final TextEditingController _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -27,13 +30,30 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _login() {
-    if (_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('La connexion sera disponible prochainement.'),
-        ),
-      );
+    if (!_formKey.currentState!.validate()) {
+      return;
     }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    // Connexion simulée en mode développement.
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const MaJourneeScreen(),
+        ),
+        (route) => false,
+      );
+    });
   }
 
   @override
@@ -42,13 +62,15 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: AppColors.authBackground,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 20,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Titre de bienvenue
                 Text(
                   'Bienvenue chez La Manne Royale',
                   style: AppTextStyles.section.copyWith(
@@ -60,7 +82,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 6),
 
-                // Sous-titre
                 Text(
                   'Votre déjeuner, réservé avant la production.',
                   style: AppTextStyles.body.copyWith(
@@ -71,7 +92,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 14),
 
-                // Bannière informative
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -103,7 +123,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 14),
 
-                // Champ téléphone
                 _buildLabel('Téléphone'),
 
                 const SizedBox(height: 5),
@@ -112,7 +131,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   style: AppTextStyles.body,
-                  decoration: _inputDecoration(hint: '+228 90 00 00 00'),
+                  decoration: _inputDecoration(
+                    hint: '+228 90 00 00 00',
+                  ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Veuillez saisir votre téléphone';
@@ -123,7 +144,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 12),
 
-                // Champ mot de passe
                 _buildLabel('Mot de passe'),
 
                 const SizedBox(height: 5),
@@ -132,7 +152,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   style: AppTextStyles.body,
-                  decoration: _inputDecoration(hint: 'Mot de passe').copyWith(
+                  decoration: _inputDecoration(
+                    hint: 'Mot de passe',
+                  ).copyWith(
                     suffixIcon: IconButton(
                       onPressed: () {
                         setState(() {
@@ -158,12 +180,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 12),
 
-                // Bouton de connexion
                 SizedBox(
                   width: 160,
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: _login,
+                    onPressed: _isLoading ? null : _login,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.authGreen,
                       foregroundColor: Colors.white,
@@ -172,19 +193,27 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
-                    child: Text(
-                      'Se connecter',
-                      style: AppTextStyles.body.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(
+                            'Se connecter',
+                            style: AppTextStyles.body.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                   ),
                 ),
 
                 const SizedBox(height: 8),
 
-                // Lien création de compte
                 TextButton(
                   onPressed: () {
                     Navigator.push(
@@ -219,7 +248,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLabel(String label) {
     return Text(
       label,
-      style: AppTextStyles.body.copyWith(color: AppColors.muted, fontSize: 11),
+      style: AppTextStyles.body.copyWith(
+        color: AppColors.muted,
+        fontSize: 11,
+      ),
     );
   }
 
@@ -232,18 +264,28 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 12,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE7E2D8)),
+        borderSide: const BorderSide(
+          color: Color(0xFFE7E2D8),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE7E2D8)),
+        borderSide: const BorderSide(
+          color: Color(0xFFE7E2D8),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.authGreen, width: 1.2),
+        borderSide: const BorderSide(
+          color: AppColors.authGreen,
+          width: 1.2,
+        ),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),

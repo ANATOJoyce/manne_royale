@@ -1,9 +1,9 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 
-// Colle ici toute la classe RoyalBanner
 class RoyalBanner extends StatefulWidget {
   const RoyalBanner({super.key});
 
@@ -50,14 +50,13 @@ class _RoyalBannerState extends State<RoyalBanner> {
     super.dispose();
   }
 
-  // POPUP IMAGE AU CLIC
+  // OUVRIR L'IMAGE EN GRAND AU CLIC
   void _ouvrirImage(String image) {
     showDialog(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (dialogContext) {
-        final screenHeight = MediaQuery.of(dialogContext).size.height;
 
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -68,24 +67,26 @@ class _RoyalBannerState extends State<RoyalBanner> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // IMAGE
+                // IMAGE ENTIÈREMENT VISIBLE
                 SizedBox(
                   width: double.infinity,
-                  height: screenHeight * 0.62,
-                  child: Image.asset(
-                    image,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const SizedBox.shrink();
-                    },
+                  child: Container(
+                    color: Colors.white,
+                    child: Image.asset(
+                      image,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const SizedBox.shrink();
+                      },
+                    ),
                   ),
                 ),
 
-                // PETITE BARRE DU BAS
+                // BARRE DU BAS
                 Container(
                   width: double.infinity,
                   height: 30,
-                  color: const Color.fromARGB(255, 255, 255, 255),
+                  color: Colors.white,
                   padding: const EdgeInsets.only(right: 10),
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -94,7 +95,11 @@ class _RoyalBannerState extends State<RoyalBanner> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.close, size: 12, color: Colors.black),
+                          Icon(
+                            Icons.close,
+                            size: 12,
+                            color: Colors.black,
+                          ),
                           SizedBox(width: 2),
                           Text(
                             'Fermer',
@@ -136,13 +141,18 @@ class _RoyalBannerState extends State<RoyalBanner> {
               itemBuilder: (context, index) {
                 return GestureDetector(
                   onTap: () => _ouvrirImage(_images[index]),
-                  child: Image.asset(
-                    _images[index],
-                    fit: BoxFit.cover,
+                  child: Container(
                     width: double.infinity,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const SizedBox.shrink();
-                    },
+                    color: Colors.white,
+                    child: Image.asset(
+                      _images[index],
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const SizedBox.shrink();
+                      },
+                    ),
                   ),
                 );
               },

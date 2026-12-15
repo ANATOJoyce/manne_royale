@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
+import 'package:manne_royale/core/views/screens/auth/login_screen.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 
@@ -14,7 +14,7 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  static const int otpLength = 6;
+  static const int otpLength = 4;
 
   final List<TextEditingController> _controllers = List.generate(
     otpLength,
@@ -55,14 +55,30 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   void _verifyCode() {
-    const String developmentOtp = '123456';
+    const String developmentOtp = '1234';
 
     if (_otpCode.length != otpLength) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez saisir les 6 chiffres.')),
+        const SnackBar(content: Text('Veuillez saisir les 4 chiffres.')),
       );
       return;
     }
+
+    if (_otpCode != developmentOtp) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Code incorrect. Utilisez 1234 en mode développement.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+    );
   }
 
   @override
@@ -115,7 +131,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               const SizedBox(height: 30),
 
               Text(
-                'Saisissez le code à 6 chiffres',
+                'Saisissez le code à 4 chiffres',
                 style: AppTextStyles.body.copyWith(
                   color: AppColors.authGreen,
                   fontWeight: FontWeight.w600,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
-import 'package:manne_royale/core/views/screens/livreur/ma_journee_screen.dart';
+import 'package:manne_royale/core/views/screens/auth/register_screen.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -8,7 +8,9 @@ class AccountScreen extends StatelessWidget {
   void _becomeDriver(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const MaJourneeScreen()),
+      MaterialPageRoute(
+        builder: (context) => const RegisterScreen(),
+      ),
     );
   }
 
@@ -75,8 +77,11 @@ class AccountScreen extends StatelessWidget {
                     ),
                     SizedBox(height: 5),
                     Text(
-                      'client@mannero yale.com',
-                      style: TextStyle(fontSize: 11, color: AppColors.muted),
+                      'client@manneroyale.com',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                 ),

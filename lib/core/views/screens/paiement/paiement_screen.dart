@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
@@ -38,15 +39,15 @@ class _PaiementScreenState extends State<PaiementScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildTitle(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 17),
                     _buildAccountSelector(),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 11),
                     _buildWallet(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 13),
                     _buildOrderSummary(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 13),
                     _buildRecharge(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 13),
                     _buildPayButton(),
                   ],
                 ),
@@ -70,15 +71,15 @@ class _PaiementScreenState extends State<PaiementScreen> {
             child: Text(
               'FINALISER LA COMMANDE',
               style: AppTextStyles.body.copyWith(
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: AppColors.muted,
               ),
             ),
           ),
           Container(
-            width: 38,
-            height: 38,
+            width: 39,
+            height: 39,
             decoration: BoxDecoration(
               color: darkGreen,
               borderRadius: BorderRadius.circular(12),
@@ -86,7 +87,7 @@ class _PaiementScreenState extends State<PaiementScreen> {
             child: const Icon(
               Icons.shopping_bag_outlined,
               color: Colors.white,
-              size: 20,
+              size: 21,
             ),
           ),
         ],
@@ -101,12 +102,15 @@ class _PaiementScreenState extends State<PaiementScreen> {
       children: [
         Text(
           'Paiement',
-          style: AppTextStyles.heading.copyWith(fontSize: 22, color: darkGreen),
+          style: AppTextStyles.heading.copyWith(
+            fontSize: 23,
+            color: darkGreen,
+          ),
         ),
         Text(
           'Paiement requis avant préparation.',
           style: AppTextStyles.body.copyWith(
-            fontSize: 9,
+            fontSize: 10,
             color: AppColors.muted,
           ),
         ),
@@ -142,7 +146,7 @@ class _PaiementScreenState extends State<PaiementScreen> {
           });
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: selected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(13),
@@ -151,14 +155,14 @@ class _PaiementScreenState extends State<PaiementScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               CircleAvatar(
-                radius: 6,
+                radius: 7,
                 backgroundColor: selected
                     ? const Color(0xFFDDEEE2)
                     : Colors.transparent,
                 child: Text(
                   personal ? 'P' : 'B',
                   style: const TextStyle(
-                    fontSize: 7,
+                    fontSize: 8,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF18734D),
                   ),
@@ -168,7 +172,7 @@ class _PaiementScreenState extends State<PaiementScreen> {
               Text(
                 label,
                 style: AppTextStyles.body.copyWith(
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color: selected ? darkGreen : AppColors.muted,
                 ),
@@ -184,7 +188,7 @@ class _PaiementScreenState extends State<PaiementScreen> {
   Widget _buildWallet() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF086044), Color(0xFF003B2C)],
@@ -197,38 +201,38 @@ class _PaiementScreenState extends State<PaiementScreen> {
           Text(
             isPersonal ? 'MON PORTEFEUILLE' : 'PORTEFEUILLE BUSINESS',
             style: const TextStyle(
-              fontSize: 8,
+              fontSize: 9,
               color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           const Text(
             '36 500 F',
             style: TextStyle(
-              fontSize: 23,
+              fontSize: 24,
               color: Colors.white,
               fontWeight: FontWeight.bold,
             ),
           ),
           const Text(
             'Solde disponible',
-            style: TextStyle(fontSize: 8, color: Colors.white70),
+            style: TextStyle(fontSize: 9, color: Colors.white70),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           Container(height: 0.5, color: Colors.white30),
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
               Text(
                 'Après paiement',
-                style: TextStyle(fontSize: 8, color: Colors.white70),
+                style: TextStyle(fontSize: 9, color: Colors.white70),
               ),
               Text(
                 '32 639 F',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: Color(0xFFE8C77D),
                   fontWeight: FontWeight.bold,
                 ),
@@ -248,15 +252,15 @@ class _PaiementScreenState extends State<PaiementScreen> {
         Text(
           'Votre commande',
           style: AppTextStyles.body.copyWith(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             color: darkGreen,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(11),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
@@ -265,9 +269,9 @@ class _PaiementScreenState extends State<PaiementScreen> {
           child: Column(
             children: [
               _summaryLine('3 repas', '3 861 F'),
-              const Divider(height: 12, color: AppColors.border),
+              const Divider(height: 14, color: AppColors.border),
               _summaryLine('Point de remise', 'Hôtel Concorde'),
-              const SizedBox(height: 5),
+              const SizedBox(height: 6),
               _summaryLine('Frais éventuels', 'À confirmer'),
             ],
           ),
@@ -283,14 +287,14 @@ class _PaiementScreenState extends State<PaiementScreen> {
         Text(
           label,
           style: AppTextStyles.body.copyWith(
-            fontSize: 8,
+            fontSize: 9,
             color: AppColors.muted,
           ),
         ),
         Text(
           value,
           style: AppTextStyles.body.copyWith(
-            fontSize: 8,
+            fontSize: 9,
             fontWeight: FontWeight.w600,
             color: darkGreen,
           ),
@@ -307,14 +311,14 @@ class _PaiementScreenState extends State<PaiementScreen> {
         Text(
           'Recharger mon portefeuille',
           style: AppTextStyles.body.copyWith(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             color: darkGreen,
           ),
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.all(9),
+          padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(13),
@@ -323,8 +327,8 @@ class _PaiementScreenState extends State<PaiementScreen> {
           child: Row(
             children: [
               Container(
-                width: 25,
-                height: 25,
+                width: 29,
+                height: 29,
                 decoration: const BoxDecoration(
                   color: Color(0xFFE5F1E9),
                   shape: BoxShape.circle,
@@ -332,10 +336,10 @@ class _PaiementScreenState extends State<PaiementScreen> {
                 child: const Icon(
                   Icons.add,
                   color: Color(0xFF168052),
-                  size: 17,
+                  size: 19,
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,14 +347,14 @@ class _PaiementScreenState extends State<PaiementScreen> {
                     Text(
                       'T-Money · Flooz',
                       style: AppTextStyles.body.copyWith(
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       'Options de rechargement',
                       style: AppTextStyles.body.copyWith(
-                        fontSize: 7,
+                        fontSize: 8,
                         color: AppColors.muted,
                       ),
                     ),
@@ -360,7 +364,7 @@ class _PaiementScreenState extends State<PaiementScreen> {
               const Icon(
                 Icons.arrow_forward,
                 color: Color(0xFF168052),
-                size: 16,
+                size: 18,
               ),
             ],
           ),
@@ -377,15 +381,15 @@ class _PaiementScreenState extends State<PaiementScreen> {
           child: Text(
             'Total final présenté avant débit',
             style: AppTextStyles.body.copyWith(
-              fontSize: 7,
+              fontSize: 8,
               color: AppColors.muted,
             ),
           ),
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
-          height: 42,
+          height: 44,
           child: ElevatedButton(
             onPressed: widget.onPaymentSuccess,
             style: ElevatedButton.styleFrom(
@@ -398,7 +402,10 @@ class _PaiementScreenState extends State<PaiementScreen> {
             ),
             child: const Text(
               'Payer 3 861 F',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),

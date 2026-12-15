@@ -76,7 +76,7 @@ class OfferCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.ink,
                             ),
                           ),
@@ -94,7 +94,7 @@ class OfferCard extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 5),
-
+                    //DESCRIPTION
                     Text(
                       description,
                       maxLines: 2,
@@ -107,7 +107,7 @@ class OfferCard extends StatelessWidget {
                     ),
 
                     const Spacer(),
-
+                    //PRIX
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -118,7 +118,7 @@ class OfferCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
                           ),
@@ -132,7 +132,7 @@ class OfferCard extends StatelessWidget {
                             style: GoogleFonts.poppins(
                               fontSize: 11,
                               color: AppColors.red,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ),
