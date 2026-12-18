@@ -151,28 +151,6 @@ class _DailyPollCardState extends State<DailyPollCard> {
               ],
             ),
           ),
-
-          const Divider(height: 1, color: Color(0xFFC6EBC0)),
-
-          SizedBox(
-            width: double.infinity,
-            height: 43,
-            child: TextButton(
-              onPressed: () {
-                setState(() {
-                  afficherVotes = !afficherVotes;
-                });
-              },
-              child: Text(
-                afficherVotes ? 'Masquer les votes' : 'Voir les votes',
-                style: const TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

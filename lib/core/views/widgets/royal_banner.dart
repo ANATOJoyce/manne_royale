@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,13 +23,17 @@ class _RoyalBannerState extends State<RoyalBanner> {
     'assets/images/menu_riz_arachide.jpeg',
   ];
 
+  // Ratio réel (largeur / hauteur) de chaque image.
+  // Ajuste-les si une image n'est pas exactement carrée.
+  final List<double> _imageRatios = [752 / 449, 1, 1, 1];
+
   @override
   void initState() {
     super.initState();
 
     if (_images.length > 1) {
       _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
-        if (!_pageController.hasClients || !mounted) return;
+        if (!mounted || !_pageController.hasClients) return;
 
         final nextIndex = (_currentIndex + 1) % _images.length;
 
@@ -50,71 +53,94 @@ class _RoyalBannerState extends State<RoyalBanner> {
     super.dispose();
   }
 
-  // OUVRIR L'IMAGE EN GRAND AU CLIC
-  void _ouvrirImage(String image) {
+  // Image qui remplit entièrement son cadre (le cadre a le ratio de l'image)
+  Widget _buildImage(String image) {
+    return Image.asset(
+      image,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          color: Colors.white,
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.broken_image_outlined,
+            size: 40,
+            color: Colors.grey,
+          ),
+        );
+      },
+    );
+  }
+
+  // OUVRIR L'IMAGE EN GRAND
+  void _ouvrirImage(String image, double ratio) {
     showDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (dialogContext) {
+        final screenSize = MediaQuery.of(dialogContext).size;
+
+        const barHeight = 40.0;
+        final maxWidth = screenSize.width - 40;
+        final maxHeight = screenSize.height * 0.85 - barHeight;
+
+        // Plus grande taille possible en gardant le ratio de l'image
+        final imageWidth =
+            maxWidth < maxHeight * ratio ? maxWidth : maxHeight * ratio;
+        final imageHeight = imageWidth / ratio;
 
         return Dialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // IMAGE ENTIÈREMENT VISIBLE
-                SizedBox(
-                  width: double.infinity,
-                  child: Container(
-                    color: Colors.white,
-                    child: Image.asset(
-                      image,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const SizedBox.shrink();
-                      },
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: imageWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: imageWidth,
+                      height: imageHeight,
+                      child: _buildImage(image),
                     ),
-                  ),
-                ),
 
-                // BARRE DU BAS
-                Container(
-                  width: double.infinity,
-                  height: 30,
-                  color: Colors.white,
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: GestureDetector(
-                      onTap: () => Navigator.pop(dialogContext),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.close,
-                            size: 12,
-                            color: Colors.black,
+                    // BARRE BLANCHE EN BAS
+                    Container(
+                      width: imageWidth,
+                      height: barHeight,
+                      color: Colors.white,
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          onTap: () => Navigator.pop(dialogContext),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.close, size: 14, color: Colors.black),
+                              SizedBox(width: 4),
+                              Text(
+                                'Fermer',
+                                style: TextStyle(
+                                  color: Colors.black,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 2),
-                          Text(
-                            'Fermer',
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -125,39 +151,38 @@ class _RoyalBannerState extends State<RoyalBanner> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: AspectRatio(
-            aspectRatio: 752 / 449,
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: _images.length,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              itemBuilder: (context, index) {
-                return GestureDetector(
-                  onTap: () => _ouvrirImage(_images[index]),
-                  child: Container(
-                    width: double.infinity,
-                    color: Colors.white,
-                    child: Image.asset(
-                      _images[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const SizedBox.shrink();
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final height = width / _imageRatios[_currentIndex];
+
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeInOut,
+              width: width,
+              height: height,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _images.length,
+                  onPageChanged: (index) {
+                    if (!mounted) return;
+                    setState(() => _currentIndex = index);
+                  },
+                  itemBuilder: (context, index) {
+                    return GestureDetector(
+                      onTap: () =>
+                          _ouvrirImage(_images[index], _imageRatios[index]),
+                      child: _buildImage(_images[index]),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
         ),
 
         // INDICATEURS DU CARROUSEL

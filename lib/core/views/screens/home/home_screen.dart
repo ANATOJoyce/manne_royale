@@ -323,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
           image: 'assets/images/menu_poisson_royal.jpeg',
           color: AppColors.ink,
           title: 'Royal',
-          description: 'Cuisine du chef céleste, plat signature',
+          description: 'Cuisine du chef Ciselée ,Plat signature',
           price: '7 500 F',
           bonus: '+400 F',
           premium: true,
