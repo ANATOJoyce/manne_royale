@@ -10,6 +10,12 @@ import 'package:manne_royale/core/services/livreur_location_service.dart';
 
 class TrackingMapWidget extends StatefulWidget {
   final VoidCallback? onLivreurArrive;
+
+  // Appelé à chaque seconde de la simulation client :
+  // progression (0 à 1) et minutes restantes.
+  final void Function(double progression, int minutesRestantes)? onProgress;
+
+  final AddressResult? cameraTarget;
   final AddressResult? destination;
   final ValueChanged<AddressResult>? onLocationChanged;
 
@@ -21,6 +27,8 @@ class TrackingMapWidget extends StatefulWidget {
     this.destination,
     this.onLocationChanged,
     this.onLivreurArrive,
+    this.onProgress,
+    this.cameraTarget,
     this.modeLivreur = false,
   });
 
@@ -158,6 +166,37 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
         unawaited(chargerItineraireClient());
       }
     }
+
+    if (widget.cameraTarget != null &&
+        (oldWidget.cameraTarget?.latitude != widget.cameraTarget?.latitude ||
+            oldWidget.cameraTarget?.longitude !=
+                widget.cameraTarget?.longitude)) {
+      deplacerVers(widget.cameraTarget!);
+    }
+  }
+
+  // ==================================================
+  // DÉPLACEMENT DE LA CARTE VERS UNE ADRESSE
+  // ==================================================
+
+  Future<void> deplacerVers(AddressResult adresse) async {
+    final controller = mapController;
+
+    if (controller == null) return;
+
+    try {
+      await controller.animateCamera(
+        CameraUpdate.position(
+          center: Geographic(lon: adresse.longitude, lat: adresse.latitude),
+          zoom: 16,
+        ),
+        animation: const CameraAnimation.ease(
+          duration: Duration(milliseconds: 900),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Erreur déplacement carte : $e');
+    }
   }
 
   // ==================================================
@@ -192,6 +231,9 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
       });
 
       demarrerSimulation();
+
+      // Première notification dès le départ du livreur.
+      widget.onProgress?.call(0, minutesRestantes);
     } catch (e) {
       if (!mounted || currentRequest != requestId) return;
 
@@ -221,9 +263,14 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
         if (progression >= 1) {
           progression = 1;
           timer.cancel();
-          widget.onLivreurArrive?.call();
         }
       });
+
+      widget.onProgress?.call(progression, minutesRestantes);
+
+      if (progression >= 1) {
+        widget.onLivreurArrive?.call();
+      }
     });
   }
 
@@ -458,6 +505,10 @@ class _TrackingMapWidgetState extends State<TrackingMapWidget> {
 
                 onMapCreated: (controller) {
                   mapController = controller;
+
+                  if (widget.cameraTarget != null) {
+                    deplacerVers(widget.cameraTarget!);
+                  }
                 },
 
                 // L'utilisateur touche directement la carte.

@@ -11,20 +11,79 @@ class AvisLivraisonScreen extends StatefulWidget {
 }
 
 class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
+  // 0 = aucun choix, sinon 1 à 5
   int humeurSelectionnee = 0;
 
   final List<bool> evaluations = [false, false, false];
 
   final List<String> emojis = ['🥰', '😊', '😌', '😞', '😠'];
 
-  final List<String> commentaires = [
-    'Repas très agréable',
-    'Repas très bien emballé',
-    'Livraison très bien faite',
+  // Contenu affiché pour chaque emoji (index 0 à 4)
+  static const List<_AvisContenu> _contenus = [
+    _AvisContenu(
+      titre: 'MANNE BIEN\nTOMBÉE',
+      sousTitre: 'Consommez sans modération',
+      commentaires: [
+        'Repas très agréable',
+        'Repas très bien emballé',
+        'Livraison très bien faite',
+      ],
+    ),
+    _AvisContenu(
+      titre: 'MANNE BIEN\nTOMBÉE',
+      sousTitre: 'Consommez sans modération',
+      commentaires: [
+        'Repas très agréable',
+        'Repas bien emballé',
+        'Livraison bien faite',
+      ],
+    ),
+    _AvisContenu(
+      titre: 'MANNE BIEN\nTOMBÉE',
+      sousTitre: 'Consommez sans modération',
+      commentaires: [
+        'Repas agréable',
+        'Repas bien emballé',
+        'Livraison mal faite',
+      ],
+    ),
+    _AvisContenu(
+      titre: 'MANNE BIEN\nTOMBÉE',
+      sousTitre: 'Consommez sans modération',
+      commentaires: [
+        'Repas agréable',
+        'Repas mal emballé',
+        'Livraison mal faite',
+      ],
+    ),
+    _AvisContenu(
+      titre: 'MANNE BIEN\nTOMBÉE',
+      sousTitre: 'Consommez sans modération',
+      commentaires: [
+        'Repas désagréable',
+        'Repas mal emballé',
+        'Livraison mal faite',
+      ],
+    ),
   ];
+
+  _AvisContenu get _contenu =>
+      _contenus[humeurSelectionnee == 0 ? 0 : humeurSelectionnee - 1];
+
+  void _choisirHumeur(int valeur) {
+    setState(() {
+      humeurSelectionnee = valeur;
+      // Les commentaires changent : on remet les cases à zéro
+      for (var i = 0; i < evaluations.length; i++) {
+        evaluations[i] = false;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final contenu = _contenu;
+
     return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
@@ -63,7 +122,7 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
 
             const SizedBox(height: 95),
 
-            // BANNIÈRE MANNE BIEN TOMBÉE
+            // BANNIÈRE : le texte change selon l'emoji
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -72,24 +131,31 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFD4EBDD)),
               ),
-              child: const Column(
-                children: [
-                  Text(
-                    'MANNE BIEN\nTOMBÉE',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 27,
-                      height: 1.2,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF123D2D),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: Column(
+                  key: ValueKey(humeurSelectionnee),
+                  children: [
+                    Text(
+                      contenu.titre,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 27,
+                        height: 1.2,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF123D2D),
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Consommez sans modération',
-                    style: TextStyle(fontSize: 11, color: AppColors.muted),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    Text(
+                      contenu.sousTitre,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -108,11 +174,7 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
                   final selectionne = humeurSelectionnee == index + 1;
 
                   return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        humeurSelectionnee = index + 1;
-                      });
-                    },
+                    onTap: () => _choisirHumeur(index + 1),
                     child: Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
@@ -134,8 +196,8 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
 
             const SizedBox(height: 18),
 
-            // COMMENTAIRES SUR LA LIVRAISON
-            ...List.generate(commentaires.length, (index) {
+            // COMMENTAIRES : changent selon l'emoji
+            ...List.generate(contenu.commentaires.length, (index) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: GestureDetector(
@@ -158,7 +220,7 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          commentaires[index],
+                          contenu.commentaires[index],
                           style: const TextStyle(fontSize: 11),
                         ),
                       ),
@@ -172,4 +234,16 @@ class _AvisLivraisonScreenState extends State<AvisLivraisonScreen> {
       ),
     );
   }
+}
+
+class _AvisContenu {
+  final String titre;
+  final String sousTitre;
+  final List<String> commentaires;
+
+  const _AvisContenu({
+    required this.titre,
+    required this.sousTitre,
+    required this.commentaires,
+  });
 }

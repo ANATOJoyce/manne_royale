@@ -24,8 +24,12 @@ class _RoyalBannerState extends State<RoyalBanner> {
   ];
 
   // Ratio réel (largeur / hauteur) de chaque image.
-  // Ajuste-les si une image n'est pas exactement carrée.
+  // Utilisé uniquement pour l'affichage en grand (au toucher).
   final List<double> _imageRatios = [752 / 449, 1, 1, 1];
+
+  // Ratio FIXE du carrousel : toutes les images ont la même dimension.
+  // Modifie cette valeur pour changer la hauteur (ex: 16 / 9, 4 / 3, 1.5...).
+  static const double _carouselRatio = 16 / 9;
 
   @override
   void initState() {
@@ -53,11 +57,10 @@ class _RoyalBannerState extends State<RoyalBanner> {
     super.dispose();
   }
 
-  // Image qui remplit entièrement son cadre (le cadre a le ratio de l'image)
-  Widget _buildImage(String image) {
+  Widget _buildImage(String image, {BoxFit fit = BoxFit.cover}) {
     return Image.asset(
       image,
-      fit: BoxFit.cover,
+      fit: fit,
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (context, error, stackTrace) {
@@ -153,36 +156,27 @@ class _RoyalBannerState extends State<RoyalBanner> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = width / _imageRatios[_currentIndex];
-
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 400),
-              curve: Curves.easeInOut,
-              width: width,
-              height: height,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: _images.length,
-                  onPageChanged: (index) {
-                    if (!mounted) return;
-                    setState(() => _currentIndex = index);
-                  },
-                  itemBuilder: (context, index) {
-                    return GestureDetector(
-                      onTap: () =>
-                          _ouvrirImage(_images[index], _imageRatios[index]),
-                      child: _buildImage(_images[index]),
-                    );
-                  },
-                ),
-              ),
-            );
-          },
+        // CARROUSEL À DIMENSION FIXE
+        AspectRatio(
+          aspectRatio: _carouselRatio,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: _images.length,
+              onPageChanged: (index) {
+                if (!mounted) return;
+                setState(() => _currentIndex = index);
+              },
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                  onTap: () =>
+                      _ouvrirImage(_images[index], _imageRatios[index]),
+                  child: _buildImage(_images[index], fit: BoxFit.cover),
+                );
+              },
+            ),
+          ),
         ),
 
         // INDICATEURS DU CARROUSEL

@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:manne_royale/core/services/geocoding_service.dart';
+import 'package:manne_royale/core/views/screens/manne/manne_ancienne_screen.dart';
+import 'package:manne_royale/core/views/screens/manne/manne_suspendue_screen.dart';
 import 'package:manne_royale/core/views/screens/notification/notification_screen.dart';
 import 'package:manne_royale/core/views/screens/account/account_screen.dart';
 import 'package:manne_royale/core/views/screens/support/support_screen.dart';
@@ -10,6 +14,7 @@ import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/screens/activity/avis_livraison_screen.dart';
 import 'package:manne_royale/core/views/screens/activity/commande_screen.dart';
+import 'package:manne_royale/core/views/screens/activity/suivi_commande_screen.dart';
 import 'package:manne_royale/core/views/screens/adresse_livraison/adresse_livraison_screen.dart';
 import 'package:manne_royale/core/views/screens/home/home_screen.dart';
 import 'package:manne_royale/core/views/screens/manne_du_jour_screen/manne_du_jour_screen.dart';
@@ -46,7 +51,51 @@ class _AccueilScreenState extends State<AccueilScreen> {
   bool isShowingAdresse = false;
   bool isShowingPaiement = false;
   bool isShowingCommandeApprouvee = false;
-  bool isShowingSuiviCommande = false;
+  bool isShowingSuiviEtapes = false; // étapes de préparation (via Activités)
+
+  // ==================================================
+  // SUIVI DE LA COMMANDE (source unique de vérité)
+  // ==================================================
+
+  int etapeCommande = 0;
+  bool suiviLance = false; // vrai après le clic sur "Suivre ma commande"
+  Timer? _timerCommande;
+
+  int get _derniereEtape => SuiviCommandeScreen.etapes.length - 1;
+  bool get commandeEnRoute => suiviLance && etapeCommande >= _derniereEtape;
+
+  /// Vrai tant que le livreur n'a pas validé la livraison :
+  /// l'onglet Accueil affiche alors CommandeScreen.
+  bool get livraisonEnCours => commandeEnCours && commandeEnRoute;
+
+  void demarrerSuiviCommande() {
+    _timerCommande?.cancel();
+    etapeCommande = 0;
+
+    _timerCommande = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+
+      setState(() {
+        if (etapeCommande < _derniereEtape) etapeCommande++;
+
+        if (etapeCommande >= _derniereEtape) {
+          timer.cancel();
+
+          // Le client regarde le suivi : à "En route", on bascule
+          // sur l'onglet Accueil qui affiche "Votre Manne arrive".
+          if (isShowingSuiviEtapes) {
+            isShowingSuiviEtapes = false;
+            selectedIndex = 0;
+          }
+        }
+
+        tabs[2] = construireActivityScreen();
+      });
+    });
+  }
 
   late final List<Widget> tabs;
 
@@ -73,13 +122,37 @@ class _AccueilScreenState extends State<AccueilScreen> {
     ];
   }
 
+  @override
+  void dispose() {
+    _timerCommande?.cancel();
+    super.dispose();
+  }
+
   Widget construireActivityScreen() {
     return ActivityScreen(
       onOpenTracking: () {
+        if (commandeEnRoute) {
+          // La carte de suivi est dans l'onglet Accueil
+          onItemTapped(0);
+          return;
+        }
+
         setState(() {
-          isShowingSuiviCommande = true;
+          // Premier clic : on lance la progression des étapes
+          if (!suiviLance) {
+            suiviLance = true;
+            demarrerSuiviCommande();
+          }
+          isShowingSuiviEtapes = true;
+          tabs[2] = construireActivityScreen();
         });
       },
+      statutCommande: !suiviLance
+          ? 'Commande en préparation'
+          : commandeEnRoute
+          ? 'Livreur en route'
+          : SuiviCommandeScreen.etapes[etapeCommande],
+      enRoute: commandeEnRoute,
       commandesPrecedentes: commandesPrecedentes,
       afficherCommandeEnCours: commandeEnCours,
     );
@@ -102,7 +175,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
       isShowingAdresse = false;
       isShowingPaiement = false;
       isShowingCommandeApprouvee = false;
-      isShowingSuiviCommande = false;
+      isShowingSuiviEtapes = false;
       isShowingAvisLivraison = false;
     });
   }
@@ -110,6 +183,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
   // ==================================================
   // AFFICHAGE
   // ==================================================
+
+  // L'onglet Accueil affiche CommandeScreen tant que la livraison est en cours
+  bool get _afficherSuiviSurAccueil => selectedIndex == 0 && livraisonEnCours;
 
   @override
   Widget build(BuildContext context) {
@@ -120,8 +196,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
         !isShowingAdresse &&
         !isShowingPaiement &&
         !isShowingCommandeApprouvee &&
-        !isShowingSuiviCommande &&
-        !isShowingAvisLivraison;
+        !isShowingSuiviEtapes &&
+        !isShowingAvisLivraison &&
+        !_afficherSuiviSurAccueil;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -167,7 +244,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
         onTrackOrder: () {
           setState(() {
             isShowingCommandeApprouvee = false;
-            isShowingSuiviCommande = true;
+            isShowingSuiviEtapes = false;
             selectedIndex = 2;
           });
         },
@@ -259,7 +336,14 @@ class _AccueilScreenState extends State<AccueilScreen> {
       );
     }
 
-    if (isShowingSuiviCommande) {
+    // PAGE DES ÉTAPES (ouverte depuis Activités)
+    if (isShowingSuiviEtapes) {
+      return SuiviCommandeScreen(etapeActive: etapeCommande);
+    }
+
+    // ONGLET ACCUEIL : "Votre Manne arrive" tant que le livreur
+    // n'a pas validé la livraison.
+    if (_afficherSuiviSurAccueil) {
       return CommandeScreen(
         adresseLivraison: adresseLivraison,
         onDeliveryConfirmed: () {
@@ -270,10 +354,12 @@ class _AccueilScreenState extends State<AccueilScreen> {
             });
 
             commandeEnCours = false;
+            _timerCommande?.cancel();
+            etapeCommande = 0;
+            suiviLance = false;
 
             tabs[2] = construireActivityScreen();
 
-            isShowingSuiviCommande = false;
             isShowingAvisLivraison = true;
           });
         },
@@ -290,7 +376,51 @@ class _AccueilScreenState extends State<AccueilScreen> {
   Widget buildHeader() {
     return Row(
       children: [
-        Image.asset('assets/images/logo.png', height: 40, width: 40),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.menu, size: 30, color: AppColors.olive),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          onSelected: (value) {
+            if (value == 'suspendue') {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ManneSuspendueScreen(),
+                ),
+              );
+            } else if (value == 'ancienne') {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ManneAncienneScreen(),
+                ),
+              );
+            }
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem<String>(
+              value: 'suspendue',
+              child: Row(
+                children: [
+                  Icon(Icons.pause_circle_outline, color: AppColors.olive),
+                  SizedBox(width: 10),
+                  Text('Manne suspendue'),
+                ],
+              ),
+            ),
+            PopupMenuItem<String>(
+              value: 'ancienne',
+              child: Row(
+                children: [
+                  Icon(Icons.history, color: AppColors.olive),
+                  SizedBox(width: 10),
+                  Text('Manne ancien'),
+                ],
+              ),
+            ),
+          ],
+        ),
 
         const SizedBox(width: 8),
 
@@ -305,7 +435,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
                   color: AppColors.muted,
                 ),
               ),
-
               Row(
                 children: [
                   Text(
@@ -315,7 +444,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                   const Icon(Icons.keyboard_arrow_down, size: 16),
                 ],
               ),
@@ -341,7 +469,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 color: AppColors.olive,
               ),
             ),
-
             Positioned(
               right: 2,
               top: 2,

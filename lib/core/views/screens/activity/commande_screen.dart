@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:manne_royale/core/services/geocoding_service.dart';
 import 'package:manne_royale/core/views/widgets/tracking_map_widget.dart';
-import 'package:maplibre/maplibre.dart';
 
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
@@ -22,36 +21,64 @@ class CommandeScreen extends StatefulWidget {
 }
 
 class _CommandeScreenState extends State<CommandeScreen> {
+  // Seuils de progression : à chaque fois, la moitié du temps restant
+  static const List<double> _seuils = [0.0, 0.5, 0.75, 0.875];
+
   bool livreurArrive = false;
   int secondesAttente = 0;
   Timer? compteurTimer;
 
+  // Notification "Votre Manne tombe dans X minutes"
+  final Set<double> _seuilsAffiches = {};
+  bool notifVisible = false;
+  String notifTexte = '';
+  Timer? _notifTimer;
+
+  void _onProgress(double progression, int minutesRestantes) {
+    if (!mounted || livreurArrive) return;
+
+    for (final seuil in _seuils) {
+      if (progression >= seuil && !_seuilsAffiches.contains(seuil)) {
+        _seuilsAffiches.add(seuil);
+        _afficherNotification(minutesRestantes);
+      }
+    }
+  }
+
+  void _afficherNotification(int minutes) {
+    _notifTimer?.cancel();
+
+    setState(() {
+      notifTexte = minutes <= 1
+          ? 'Votre Manne tombe dans moins d’une minute.'
+          : 'Votre Manne tombe dans $minutes minutes.';
+      notifVisible = true;
+    });
+
+    _notifTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => notifVisible = false);
+    });
+  }
+
   void simulerArrivee() {
     if (livreurArrive) return;
 
+    _notifTimer?.cancel();
+
     setState(() {
+      notifVisible = false;
       livreurArrive = true;
       secondesAttente = 0;
     });
 
+    // Le décompte démarre à l'arrivée et dure jusqu'à la confirmation
+    compteurTimer?.cancel();
     compteurTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-
-      setState(() {
-        secondesAttente++;
-      });
-    });
-  }
-
-  void simulerRetourEnRoute() {
-    compteurTimer?.cancel();
-
-    setState(() {
-      livreurArrive = false;
-      secondesAttente = 0;
+      setState(() => secondesAttente++);
     });
   }
 
@@ -71,6 +98,7 @@ class _CommandeScreenState extends State<CommandeScreen> {
   @override
   void dispose() {
     compteurTimer?.cancel();
+    _notifTimer?.cancel();
     super.dispose();
   }
 
@@ -85,18 +113,8 @@ class _CommandeScreenState extends State<CommandeScreen> {
               Positioned.fill(
                 child: TrackingMapWidget(
                   destination: widget.adresseLivraison,
+                  onProgress: _onProgress,
                   onLivreurArrive: simulerArrivee,
-                ),
-              ),
-              Positioned(
-                top: 120,
-                left: 20,
-                child: Text(
-                  'Zone de livraison',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.muted.withOpacity(0.7),
-                  ),
                 ),
               ),
 
@@ -104,93 +122,13 @@ class _CommandeScreenState extends State<CommandeScreen> {
                 left: 14,
                 right: 14,
                 bottom: 14,
-                child: Container(
-                  padding: const EdgeInsets.all(15),
-                  decoration: BoxDecoration(
-                    color: livreurArrive
-                        ? const Color(0xFFFFE6E4)
-                        : const Color(0xFFE8B863),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            livreurArrive
-                                ? Icons.access_time_filled
-                                : Icons.warning,
-                            color: livreurArrive
-                                ? AppColors.red
-                                : AppColors.authGreen,
-                            size: 25,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              livreurArrive
-                                  ? 'Temps gratuit écoulé !'
-                                  : 'Votre Manne tombe dans 5 minutes.',
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.bold,
-                                height: 1.1,
-                                color: livreurArrive
-                                    ? AppColors.red
-                                    : AppColors.authGreen,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      Text(
-                        livreurArrive
-                            ? 'Votre livreur est arrivé et vous attend au '
-                                  'point de livraison.'
-                            : 'Soyez prêt devant le point de livraison '
-                                  'pour ne pas ralentir la tournée.',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.25,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      if (livreurArrive) ...[
-                        const SizedBox(height: 15),
-                        Center(
-                          child: Text(
-                            tempsAttente,
-                            style: const TextStyle(
-                              fontSize: 35,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.red,
-                            ),
-                          ),
-                        ),
-                        const Center(
-                          child: Text(
-                            'TEMPS D’ATTENTE SUPPLÉMENTAIRE',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.red,
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 16),
-                        const Text(
-                          '7 F par seconde de retard vous sera facturé',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFFB94D43),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: livreurArrive
+                      ? _buildCarteArrivee()
+                      : notifVisible
+                      ? _buildNotification()
+                      : const SizedBox.shrink(key: ValueKey('vide')),
                 ),
               ),
             ],
@@ -288,7 +226,6 @@ class _CommandeScreenState extends State<CommandeScreen> {
                   height: 38,
                   child: ElevatedButton(
                     onPressed: livreurArrive ? confirmerLivraison : null,
-
                     style: ElevatedButton.styleFrom(
                       backgroundColor: livreurArrive
                           ? AppColors.muted
@@ -302,7 +239,6 @@ class _CommandeScreenState extends State<CommandeScreen> {
                       livreurArrive
                           ? 'CONFIRMER LA LIVRAISON'
                           : 'LIVREUR EN ROUTE...',
-
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -315,6 +251,128 @@ class _CommandeScreenState extends State<CommandeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // NOTIFICATION (bulle jaune avec icône) pendant le trajet
+  Widget _buildNotification() {
+    return Container(
+      key: ValueKey(notifTexte),
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8B863),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning, color: AppColors.authGreen, size: 25),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  notifTexte,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    height: 1.1,
+                    color: AppColors.authGreen,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => setState(() => notifVisible = false),
+                child: const Icon(
+                  Icons.close,
+                  size: 18,
+                  color: AppColors.authGreen,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Soyez prêt devant le point de livraison '
+            'pour ne pas ralentir la tournée.',
+            style: TextStyle(fontSize: 12, height: 1.25, color: AppColors.ink),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            '7 F par seconde de retard vous sera facturé',
+            style: TextStyle(fontSize: 10, color: Color(0xFFB94D43)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // CARTE ROUGE avec décompte, de l'arrivée jusqu'à la confirmation
+  Widget _buildCarteArrivee() {
+    return Container(
+      key: const ValueKey('arrivee'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFE6E4),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.access_time_filled, color: AppColors.red, size: 25),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Temps gratuit écoulé !',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    height: 1.1,
+                    color: AppColors.red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          const Text(
+            'Votre livreur est arrivé et vous attend au point de livraison.',
+            style: TextStyle(fontSize: 13, height: 1.25, color: AppColors.ink),
+          ),
+          const SizedBox(height: 15),
+          Center(
+            child: Text(
+              tempsAttente,
+              style: const TextStyle(
+                fontSize: 35,
+                fontWeight: FontWeight.bold,
+                color: AppColors.red,
+              ),
+            ),
+          ),
+          const Center(
+            child: Text(
+              'TEMPS D’ATTENTE SUPPLÉMENTAIRE',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                color: AppColors.red,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

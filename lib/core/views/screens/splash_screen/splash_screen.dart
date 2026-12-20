@@ -28,7 +28,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
       setState(() => currentPage = 1);
 
-      // PAGE 2 : LEGUMES + MARMITE + TEXTE
+      // PAGE 2 : LÉGUMES + MARMITE + TEXTE
       _timer = Timer(const Duration(seconds: 5), () {
         if (!mounted) return;
 
@@ -55,13 +55,11 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE8EAE7),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 5),
-          child: Container(
-            width: double.infinity,
-            color: const Color(0xFFF8FAF6),
+        child: SizedBox.expand(
+          child: ColoredBox(
+            color: Colors.white,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 800),
               child: _buildCurrentPage(),
@@ -85,18 +83,20 @@ class _SplashScreenState extends State<SplashScreen> {
 
   // PAGE 1 : LOGO
   Widget _buildLogoPage() {
-    return Center(
+    return SizedBox.expand(
       key: const ValueKey('logo'),
-      child: Image.asset(
-        'assets/images/logo.png',
-        width: MediaQuery.of(context).size.width * 0.85,
-        height: MediaQuery.of(context).size.height * 0.55,
-        fit: BoxFit.contain,
+      child: Center(
+        child: Image.asset(
+          'assets/images/logo.png',
+          width: MediaQuery.of(context).size.width * 0.90,
+          height: MediaQuery.of(context).size.height * 0.70,
+          fit: BoxFit.contain,
+        ),
       ),
     );
   }
 
-  // PAGE 2 : LEGUMES + MARMITE + TEXTE
+  // PAGE 2 : LÉGUMES + MARMITE + TEXTE
   Widget _buildFirstPage() {
     return LayoutBuilder(
       key: const ValueKey('first'),
@@ -104,37 +104,45 @@ class _SplashScreenState extends State<SplashScreen> {
         final height = constraints.maxHeight;
         final width = constraints.maxWidth;
 
-        return Column(
-          children: [
-            const Spacer(flex: 2),
+        return SizedBox(
+          width: double.infinity,
+          height: double.infinity,
+          child: Column(
+            children: [
+              const Spacer(flex: 1),
 
-            Image.asset(
-              'assets/images/legumes.png',
-              width: width * 0.70,
-              height: height * 0.25,
-              fit: BoxFit.contain,
-            ),
+              // LÉGUMES
+              Image.asset(
+                'assets/images/legumes.png',
+                width: width * 0.85,
+                height: height * 0.27,
+                fit: BoxFit.contain,
+              ),
 
-            Image.asset(
-              'assets/images/marmite.png',
-              width: width * 0.96,
-              height: height * 0.42,
-              fit: BoxFit.contain,
-            ),
+              // MARMITE
+              Image.asset(
+                'assets/images/marmite.png',
+                width: width * 0.98,
+                height: height * 0.45,
+                fit: BoxFit.contain,
+              ),
 
-            const Spacer(),
+              const Spacer(),
 
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Text(
-                'Un peu d’effort ...',
-                style: GoogleFonts.kaushanScript(
-                  fontSize: 23,
-                  color: Colors.black,
+              // TEXTE
+              Padding(
+                padding: const EdgeInsets.only(bottom: 25),
+                child: Text(
+                  'Un peu d’effort ...',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.kaushanScript(
+                    fontSize: 23,
+                    color: Colors.black,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -147,7 +155,7 @@ class _SplashScreenState extends State<SplashScreen> {
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.only(bottom: 25),
           child: Text(
             'Et votre Manne tombe ...',
             textAlign: TextAlign.center,

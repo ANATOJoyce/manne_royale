@@ -4,12 +4,17 @@ import 'package:manne_royale/core/utils/app_colors.dart';
 class ActivityScreen extends StatelessWidget {
   final VoidCallback onOpenTracking;
 
+  final String statutCommande;
+  final bool enRoute;
+
   final List<Map<String, String>> commandesPrecedentes;
   final bool afficherCommandeEnCours;
 
   const ActivityScreen({
     super.key,
     required this.onOpenTracking,
+    this.statutCommande = 'Commande en préparation',
+    this.enRoute = false,
     this.commandesPrecedentes = const [
       {'nom': 'Manne Prince', 'prix': '2 200 F'},
       {'nom': 'Manne Pèlerin', 'prix': '1 000 F'},
@@ -71,11 +76,11 @@ class ActivityScreen extends StatelessWidget {
                             size: 25,
                           ),
                           const SizedBox(width: 9),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                const Text(
                                   'Manne Royale',
                                   style: TextStyle(
                                     fontSize: 13,
@@ -84,8 +89,8 @@ class ActivityScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'Commande en préparation',
-                                  style: TextStyle(
+                                  statutCommande,
+                                  style: const TextStyle(
                                     fontSize: 10,
                                     color: AppColors.muted,
                                   ),
@@ -148,9 +153,9 @@ class ActivityScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: const Text(
-                            'SUIVRE MA COMMANDE',
-                            style: TextStyle(
+                          child: Text(
+                            enRoute ? 'VOIR MON LIVREUR' : 'SUIVRE MA COMMANDE',
+                            style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),

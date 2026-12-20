@@ -1,7 +1,7 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:manne_royale/core/views/widgets/manne_urgente_widget.dart';
 
 import 'package:manne_royale/core/views/widgets/royal_banner.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
@@ -25,11 +25,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   // COMPTE À REBOURS
-  Duration _remaining = const Duration(
-    hours: 19,
-    minutes: 59,
-    seconds: 59,
-  );
+  Duration _remaining = const Duration(hours: 19, minutes: 59, seconds: 59);
 
   Timer? _countdownTimer;
 
@@ -40,19 +36,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _startCountdown() {
-    _countdownTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) {
-        if (_remaining.inSeconds <= 0) {
-          timer.cancel();
-          return;
-        }
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_remaining.inSeconds <= 0) {
+        timer.cancel();
+        return;
+      }
 
-        setState(() {
-          _remaining -= const Duration(seconds: 1);
-        });
-      },
-    );
+      setState(() {
+        _remaining -= const Duration(seconds: 1);
+      });
+    });
   }
 
   @override
@@ -63,10 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _formattedCountdown {
     final hours = _remaining.inHours.toString().padLeft(2, '0');
-    final minutes =
-        (_remaining.inMinutes % 60).toString().padLeft(2, '0');
-    final seconds =
-        (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+    final minutes = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
 
     return '$hours:$minutes:$seconds';
   }
@@ -83,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildWelcome(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 5),
               const RoyalBanner(),
               const SizedBox(height: 8),
               _buildWallet(),
@@ -93,6 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildDailyOffers(),
               const SizedBox(height: 15),
               const DailyPollCard(),
+              const SizedBox(height: 30),
+
+              const ManneUrgenteWidget(),
+              const SizedBox(height: 15),
               const SizedBox(height: 15),
             ],
           ),
@@ -102,23 +97,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // BIENVENUE
+
+  // BIENVENUE
   Widget _buildWelcome() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          'Bonjour Jean,',
-          style: AppTextStyles.section.copyWith(
-            fontSize: 20,
-            height: 1.3,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bonjour Jean,',
+                style: AppTextStyles.section.copyWith(
+                  fontSize: 20,
+                  height: 1.3,
+                ),
+              ),
+              Text(
+                'Votre expérience, à votre rythme.',
+                style: AppTextStyles.body.copyWith(
+                  fontSize: 10,
+                  color: AppColors.muted,
+                ),
+              ),
+            ],
           ),
         ),
-        Text(
-          'Votre expérience, à votre rythme.',
-          style: AppTextStyles.body.copyWith(
-            fontSize: 10,
-            color: AppColors.muted,
-          ),
+
+        const SizedBox(width: 12),
+
+        Image.asset(
+          'assets/images/logo.png',
+          width: 60,
+          height: 60,
+          fit: BoxFit.contain,
         ),
       ],
     );
@@ -127,10 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // PORTEFEUILLE
   Widget _buildWallet() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 30,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(13),
@@ -145,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'MON PORTEFEUILLE',
                   style: AppTextStyles.body.copyWith(
-                    fontSize:10,
+                    fontSize: 10,
                     color: AppColors.muted,
                   ),
                 ),
@@ -183,11 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.olive,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: const Icon(
-                Icons.add,
-                color: Colors.white,
-                size: 23,
-              ),
+              child: const Icon(Icons.add, color: Colors.white, size: 23),
             ),
           ),
         ],
@@ -198,10 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // ANNULATION ET COMPTE À REBOURS
   Widget _buildCountdown() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 30,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.canvas,
         borderRadius: BorderRadius.circular(12),
@@ -211,11 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.check,
-                size: 12,
-                color: AppColors.olive,
-              ),
+              const Icon(Icons.check, size: 12, color: AppColors.olive),
               Expanded(
                 child: Text(
                   'Annulation gratuite jusqu’à 23H59',
@@ -226,21 +225,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 5,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFCE9E8),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Row(
                   children: [
-                    Icon(
-                      Icons.trending_up,
-                      size: 10,
-                      color: AppColors.red,
-                    ),
+                    Icon(Icons.trending_up, size: 10, color: AppColors.red),
                     SizedBox(width: 3),
                     Text(
                       'Prix évolutif',
@@ -258,11 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(
-                Icons.access_time,
-                color: AppColors.olive,
-                size: 24,
-              ),
+              const Icon(Icons.access_time, color: AppColors.olive, size: 24),
               const SizedBox(width: 8),
               Text(
                 _formattedCountdown,
@@ -294,9 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Text(
           'Manne du Jour',
-          style: AppTextStyles.section.copyWith(
-            fontSize: 15,
-          ),
+          style: AppTextStyles.section.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 10),
         OfferCard(
