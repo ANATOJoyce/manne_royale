@@ -405,7 +405,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 children: [
                   Icon(Icons.pause_circle_outline, color: AppColors.olive),
                   SizedBox(width: 10),
-                  Text('Manne suspendue'),
+                  Text('Manne Suspendue'),
                 ],
               ),
             ),
@@ -415,7 +415,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 children: [
                   Icon(Icons.history, color: AppColors.olive),
                   SizedBox(width: 10),
-                  Text('Manne ancien'),
+                  Text('Manne Ancien'),
                 ],
               ),
             ),

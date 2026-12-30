@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manne_royale/core/data/menus_data.dart';
 import 'package:manne_royale/core/models/plat_model.dart';
+import 'package:manne_royale/core/services/api_service.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/app_back_button.dart';
@@ -28,19 +29,58 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
 
   final List<String> categories = ['Tous', 'Pèlerin', 'Prince', 'Royal'];
 
+  List<PlatModel> menus = menusData;
+
+  bool isLoading = true;
+  bool hasError = false;
+
   @override
   void initState() {
     super.initState();
     selectedCategory = widget.categorie;
+    _loadMenus();
   }
 
+  // CHARGEMENT DES MENUS DEPUIS L'API
+  Future<void> _loadMenus() async {
+    try {
+      final data = await ApiService.getMeals();
+
+      final loadedMenus = data
+          .map((item) => PlatModel.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        menus = loadedMenus;
+        isLoading = false;
+        hasError = false;
+      });
+    } catch (e) {
+      debugPrint('Erreur chargement menus : $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        menus = menusData;
+        isLoading = false;
+        hasError = true;
+      });
+    }
+  }
+
+  // FILTRAGE DES MENUS
   List<PlatModel> get filteredMenus {
     if (selectedCategory == 'Tous') {
-      return menusData;
+      return menus;
     }
 
-    return menusData
-        .where((plat) => plat.categorie == selectedCategory)
+    return menus
+        .where(
+          (plat) =>
+              plat.categorie.toLowerCase() == selectedCategory.toLowerCase(),
+        )
         .toList();
   }
 
@@ -57,17 +97,11 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildTitle(),
-
                 const SizedBox(height: 14),
-
                 _buildCategories(),
-
                 const SizedBox(height: 12),
-
                 _buildTariffInfo(),
-
                 const SizedBox(height: 16),
-
                 _buildMenuList(),
               ],
             ),
@@ -86,9 +120,7 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       child: Row(
         children: [
           AppBackButton(onPressed: widget.onBack),
-
           const SizedBox(width: 10),
-
           const Expanded(
             child: Text(
               'LES MENUS DU JOUR',
@@ -99,7 +131,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               ),
             ),
           ),
-
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -116,7 +147,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                   size: 22,
                 ),
               ),
-
               Positioned(
                 right: -3,
                 top: -4,
@@ -151,7 +181,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Manne du jour ${widget.categorie}', style: AppTextStyles.heading),
-
         Text(
           'Choisissez votre plat pour aujourd’hui.',
           style: AppTextStyles.body.copyWith(
@@ -215,9 +244,7 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       child: Row(
         children: [
           const Icon(Icons.access_time, color: AppColors.leaf, size: 19),
-
           const SizedBox(width: 9),
-
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -229,7 +256,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                   color: AppColors.ink,
                 ),
               ),
-
               Text(
                 'Prix fixé lors de la confirmation',
                 style: AppTextStyles.body.copyWith(
@@ -246,23 +272,78 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
 
   // LISTE DES MENUS
   Widget _buildMenuList() {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(35),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.authGreen),
+        ),
+      );
+    }
+
     return Column(
-      children: filteredMenus.map((plat) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: InkWell(
-            onTap: widget.onOpenDetail,
-            borderRadius: BorderRadius.circular(15),
-            child: _buildMenuCard(plat),
+      children: [
+        if (hasError)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.tint,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.wifi_off, size: 16, color: AppColors.muted),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Serveur indisponible. Menus locaux affichés.',
+                    style: TextStyle(fontSize: 9),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {
+                    setState(() {
+                      isLoading = true;
+                    });
+                    _loadMenus();
+                  },
+                  icon: const Icon(Icons.refresh, size: 17),
+                ),
+              ],
+            ),
           ),
-        );
-      }).toList(),
+
+        if (filteredMenus.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(25),
+            child: Center(
+              child: Text(
+                'Aucun repas disponible dans cette catégorie.',
+                style: TextStyle(fontSize: 11, color: AppColors.muted),
+              ),
+            ),
+          ),
+
+        ...filteredMenus.map((plat) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: InkWell(
+              onTap: widget.onOpenDetail,
+              borderRadius: BorderRadius.circular(15),
+              child: _buildMenuCard(plat),
+            ),
+          );
+        }),
+      ],
     );
   }
 
   // CARTE D'UN PLAT
-
   Widget _buildMenuCard(PlatModel plat) {
+    final isNetworkImage = plat.image.startsWith('http');
+
     return Container(
       height: 100,
       decoration: BoxDecoration(
@@ -278,20 +359,22 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
-                  plat.image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: AppColors.tint,
-                      child: const Icon(
-                        Icons.restaurant,
-                        color: AppColors.olive,
-                        size: 35,
-                      ),
-                    );
-                  },
-                ),
+                if (isNetworkImage)
+                  Image.network(
+                    plat.image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return _buildImagePlaceholder();
+                    },
+                  )
+                else
+                  Image.asset(
+                    plat.image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return _buildImagePlaceholder();
+                    },
+                  ),
 
                 Positioned(
                   top: 10,
@@ -337,18 +420,15 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                       color: AppColors.ink,
                     ),
                   ),
-
                   const SizedBox(height: 2),
-
                   Text(
-                    plat.prixIndicatif,
+                    _formatPrice(plat.prixIndicatif),
                     style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
                       color: AppColors.authGreen,
                     ),
                   ),
-
                   Expanded(
                     child: Text(
                       plat.description,
@@ -360,7 +440,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                       ),
                     ),
                   ),
-
                   const Align(
                     alignment: Alignment.centerRight,
                     child: Icon(
@@ -376,6 +455,20 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildImagePlaceholder() {
+    return Container(
+      color: AppColors.tint,
+      child: const Icon(Icons.restaurant, color: AppColors.olive, size: 35),
+    );
+  }
+
+  String _formatPrice(String price) {
+    if (price.toLowerCase().contains('f')) {
+      return price;
+    }
+    return '$price F';
   }
 
   // RÉSUMÉ DU PANIER
@@ -403,9 +496,7 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               size: 20,
             ),
           ),
-
           const SizedBox(width: 8),
-
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,7 +509,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                     color: AppColors.ink,
                   ),
                 ),
-
                 Text(
                   '3 861 F',
                   style: TextStyle(
@@ -430,7 +520,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               ],
             ),
           ),
-
           ElevatedButton(
             onPressed: widget.onOpenPanier,
             style: ElevatedButton.styleFrom(

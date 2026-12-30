@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:manne_royale/core/views/screens/accueil/accueil_screen.dart';
+import 'package:manne_royale/core/views/screens/auth/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -39,7 +39,7 @@ class _SplashScreenState extends State<SplashScreen> {
           if (!mounted) return;
 
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (context) => const AccueilScreen()),
+            MaterialPageRoute(builder: (context) => const LoginScreen()),
           );
         });
       });

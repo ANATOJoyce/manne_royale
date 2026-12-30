@@ -1,8 +1,9 @@
-
 import 'package:flutter/material.dart';
 
+import 'package:manne_royale/core/services/api_service.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
+import 'package:manne_royale/core/views/screens/accueil/accueil_screen.dart';
 import 'package:manne_royale/core/views/screens/auth/register_screen.dart';
 import 'package:manne_royale/core/views/screens/livreur/ma_journee_screen.dart';
 
@@ -29,31 +30,88 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  Future<void> _login() async {
+    if (_isLoading) return;
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
     });
 
-    // Connexion simulée en mode développement.
-    Future.delayed(const Duration(milliseconds: 500), () {
+    final phone = _phoneController.text.trim().replaceAll(RegExp(r'\s+'), '');
+
+    try {
+      // Connexion à l'API.
+      // ApiService enregistre automatiquement le access_token.
+      final response = await ApiService.login(
+        phone: phone,
+        password: _passwordController.text,
+      );
+
       if (!mounted) return;
 
-      setState(() {
-        _isLoading = false;
-      });
+      final user = response['user'];
 
+      if (user is! Map<String, dynamic>) {
+        await ApiService.logout();
+
+        throw Exception('Informations utilisateur absentes du serveur.');
+      }
+
+      // Le rôle est retourné par l'API dans user.role.
+      final role = user['role']?.toString().toLowerCase();
+
+      Widget destination;
+
+      switch (role) {
+        case 'client':
+          destination = const AccueilScreen();
+          break;
+
+        case 'livreur':
+          destination = const MaJourneeScreen();
+          break;
+
+        case 'admin':
+        case 'livreur_cargo':
+          await ApiService.logout();
+
+          throw Exception(
+            'Cet espace utilisateur n’est pas encore disponible.',
+          );
+
+        default:
+          await ApiService.logout();
+
+          throw Exception(
+            'Rôle utilisateur inconnu. Contactez l’administration.',
+          );
+      }
+
+      if (!mounted) return;
+
+      // Suppression de l'écran de connexion dans l'historique.
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (context) => const MaJourneeScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => destination),
         (route) => false,
       );
-    });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -62,10 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: AppColors.authBackground,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 20,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           child: Form(
             key: _formKey,
             child: Column(
@@ -131,13 +186,18 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   style: AppTextStyles.body,
-                  decoration: _inputDecoration(
-                    hint: '+228 90 00 00 00',
-                  ),
+                  decoration: _inputDecoration(hint: '+228 90 00 00 00'),
                   validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
+                    final phone = (value ?? '').replaceAll(RegExp(r'\s+'), '');
+
+                    if (phone.isEmpty) {
                       return 'Veuillez saisir votre téléphone';
                     }
+
+                    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) {
+                      return 'Format international invalide (+228...)';
+                    }
+
                     return null;
                   },
                 ),
@@ -152,9 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   style: AppTextStyles.body,
-                  decoration: _inputDecoration(
-                    hint: 'Mot de passe',
-                  ).copyWith(
+                  decoration: _inputDecoration(hint: 'Mot de passe').copyWith(
                     suffixIcon: IconButton(
                       onPressed: () {
                         setState(() {
@@ -174,6 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (value == null || value.isEmpty) {
                       return 'Veuillez saisir votre mot de passe';
                     }
+
                     return null;
                   },
                 ),
@@ -248,10 +307,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLabel(String label) {
     return Text(
       label,
-      style: AppTextStyles.body.copyWith(
-        color: AppColors.muted,
-        fontSize: 11,
-      ),
+      style: AppTextStyles.body.copyWith(color: AppColors.muted, fontSize: 11),
     );
   }
 
@@ -264,28 +320,18 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 12,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: Color(0xFFE7E2D8),
-        ),
+        borderSide: const BorderSide(color: Color(0xFFE7E2D8)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: Color(0xFFE7E2D8),
-        ),
+        borderSide: const BorderSide(color: Color(0xFFE7E2D8)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: AppColors.authGreen,
-          width: 1.2,
-        ),
+        borderSide: const BorderSide(color: AppColors.authGreen, width: 1.2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
