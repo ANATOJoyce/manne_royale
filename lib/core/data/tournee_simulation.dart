@@ -1,15 +1,16 @@
+
 enum TourneeItemType { livraison, ravitaillement }
 
 class TourneeItem {
   final String id;
   final TourneeItemType type;
-  final String code; // ex: Z2-98642354
-  final String lieu; // ex: Hôtel Concorde
+  final String code;
+  final String lieu;
   final String adresse;
   final int repas;
   final int etaMin;
   final String heureCible;
-  final int dureeTrajetMin; // utilisé pour le ravitaillement
+  final int dureeTrajetMin;
   final double latitude;
   final double longitude;
 
@@ -30,7 +31,8 @@ class TourneeItem {
   bool get isRavitaillement => type == TourneeItemType.ravitaillement;
 }
 
-const int kPackSize = 5;
+// Un pack contient 25 repas.
+const int kPackSize = 25;
 
 const List<String> _lieux = [
   'Hôtel Concorde',
@@ -48,36 +50,25 @@ const List<String> _adresses = [
   'Avenue Pya',
 ];
 
-/// Génère [total] livraisons (1 repas chacune). Avant la dernière livraison
-/// de chaque pack (sauf le dernier), on insère une alerte de ravitaillement.
-/// 75 repas / packs de 25 = 3 packs = 2 ravitaillements.
+/// Génère une tournée simulée.
+///
+/// Pour 75 livraisons réparties en packs de 25 :
+/// - 75 livraisons ;
+/// - 3 packs ;
+/// - 2 ravitaillements entre les packs.
 List<TourneeItem> genererTourneeSimulee({
   int total = 5,
   int packSize = kPackSize,
 }) {
+  if (total <= 0 || packSize <= 0) {
+    return [];
+  }
+
   final items = <TourneeItem>[];
 
   for (var i = 0; i < total; i++) {
-    final isLastOfPack = (i + 1) % packSize == 0 && (i + 1) < total;
-
-    if (isLastOfPack) {
-      items.add(
-        TourneeItem(
-          id: 'ravit-${(i + 1) ~/ packSize}',
-          type: TourneeItemType.ravitaillement,
-          code: 'Z2-${98642354 + i}',
-          lieu: 'Point de ravitaillement',
-          adresse: 'Entrepôt La Manne',
-          repas: 0,
-          etaMin: 3,
-          heureCible: '15H00',
-          dureeTrajetMin: 3,
-          // ravitaillement
-          latitude: 6.1350,
-          longitude: 1.2150,
-        ),
-      );
-    }
+    final isLastOfPack =
+        (i + 1) % packSize == 0 && (i + 1) < total;
 
     final minutes = 12 * 60 + 6 + i * 3;
     final h = (minutes ~/ 60) % 24;
@@ -94,12 +85,28 @@ List<TourneeItem> genererTourneeSimulee({
         etaMin: 4 + (i % 5),
         heureCible:
             '${h.toString().padLeft(2, '0')}h${m.toString().padLeft(2, '0')}',
-
-        // livraison (points répartis autour du centre de Lomé)
         latitude: 6.1725 + (((i * 7) % 20) - 10) * 0.0012,
         longitude: 1.2255 + (((i * 11) % 20) - 10) * 0.0012,
       ),
     );
+
+    if (isLastOfPack) {
+      items.add(
+        TourneeItem(
+          id: 'ravit-${(i + 1) ~/ packSize}',
+          type: TourneeItemType.ravitaillement,
+          code: 'Z2-${98642354 + i}',
+          lieu: 'Point de ravitaillement',
+          adresse: 'Entrepôt La Manne',
+          repas: 0,
+          etaMin: 3,
+          heureCible: '15H00',
+          dureeTrajetMin: 3,
+          latitude: 6.1350,
+          longitude: 1.2150,
+        ),
+      );
+    }
   }
 
   return items;

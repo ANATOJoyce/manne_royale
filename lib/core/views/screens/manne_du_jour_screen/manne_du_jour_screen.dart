@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+
 import 'package:manne_royale/core/data/menus_data.dart';
 import 'package:manne_royale/core/models/plat_model.dart';
 import 'package:manne_royale/core/services/api_service.dart';
@@ -8,7 +10,7 @@ import 'package:manne_royale/core/views/widgets/app_back_button.dart';
 
 class ManneDuJourScreen extends StatefulWidget {
   final VoidCallback onBack;
-  final VoidCallback onOpenDetail;
+  final Function(int) onOpenDetail;
   final VoidCallback onOpenPanier;
   final String categorie;
 
@@ -27,7 +29,12 @@ class ManneDuJourScreen extends StatefulWidget {
 class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
   String selectedCategory = 'Tous';
 
-  final List<String> categories = ['Tous', 'Pèlerin', 'Prince', 'Royal'];
+  final List<String> categories = [
+    'Tous',
+    'Pèlerin',
+    'Prince',
+    'Royal',
+  ];
 
   List<PlatModel> menus = menusData;
 
@@ -37,17 +44,36 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
   @override
   void initState() {
     super.initState();
-    selectedCategory = widget.categorie;
+
+    selectedCategory = categories.contains(widget.categorie)
+        ? widget.categorie
+        : 'Tous';
+
     _loadMenus();
   }
 
   // CHARGEMENT DES MENUS DEPUIS L'API
   Future<void> _loadMenus() async {
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = true;
+      hasError = false;
+    });
+
     try {
-      final data = await ApiService.getMeals();
+      final data = await ApiService.getMeals(
+        category: selectedCategory == 'Tous'
+            ? null
+            : selectedCategory,
+      );
 
       final loadedMenus = data
-          .map((item) => PlatModel.fromJson(Map<String, dynamic>.from(item)))
+          .map(
+            (item) => PlatModel.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
           .toList();
 
       if (!mounted) return;
@@ -76,12 +102,10 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       return menus;
     }
 
-    return menus
-        .where(
-          (plat) =>
-              plat.categorie.toLowerCase() == selectedCategory.toLowerCase(),
-        )
-        .toList();
+    return menus.where((plat) {
+      return plat.categorie.trim().toLowerCase() ==
+          selectedCategory.trim().toLowerCase();
+    }).toList();
   }
 
   @override
@@ -89,7 +113,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
     return Column(
       children: [
         _buildHeader(),
-
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -107,7 +130,6 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
             ),
           ),
         ),
-
         _buildCartSummary(),
       ],
     );
@@ -180,7 +202,10 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Manne du jour ${widget.categorie}', style: AppTextStyles.heading),
+        Text(
+          'Manne du jour ${widget.categorie}',
+          style: AppTextStyles.heading,
+        ),
         Text(
           'Choisissez votre plat pour aujourd’hui.',
           style: AppTextStyles.body.copyWith(
@@ -203,15 +228,21 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
             padding: const EdgeInsets.only(right: 5),
             child: InkWell(
               onTap: () {
+                if (selectedCategory == category) return;
+
                 setState(() {
                   selectedCategory = category;
                 });
+
+                _loadMenus();
               },
               borderRadius: BorderRadius.circular(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.authGreen : AppColors.tint,
+                  color: isSelected
+                      ? AppColors.authGreen
+                      : AppColors.tint,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 alignment: Alignment.center,
@@ -220,7 +251,9 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : AppColors.ink,
+                    color: isSelected
+                        ? Colors.white
+                        : AppColors.ink,
                   ),
                 ),
               ),
@@ -235,7 +268,10 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
   Widget _buildTariffInfo() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 11,
+      ),
       decoration: BoxDecoration(
         color: AppColors.tint,
         borderRadius: BorderRadius.circular(16),
@@ -243,7 +279,11 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.access_time, color: AppColors.leaf, size: 19),
+          const Icon(
+            Icons.access_time,
+            color: AppColors.leaf,
+            size: 19,
+          ),
           const SizedBox(width: 9),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,7 +316,9 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
       return const Padding(
         padding: EdgeInsets.all(35),
         child: Center(
-          child: CircularProgressIndicator(color: AppColors.authGreen),
+          child: CircularProgressIndicator(
+            color: AppColors.authGreen,
+          ),
         ),
       );
     }
@@ -294,7 +336,11 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.wifi_off, size: 16, color: AppColors.muted),
+                const Icon(
+                  Icons.wifi_off,
+                  size: 16,
+                  color: AppColors.muted,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -303,34 +349,35 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () {
-                    setState(() {
-                      isLoading = true;
-                    });
-                    _loadMenus();
-                  },
-                  icon: const Icon(Icons.refresh, size: 17),
+                  onPressed: _loadMenus,
+                  icon: const Icon(
+                    Icons.refresh,
+                    size: 17,
+                  ),
                 ),
               ],
             ),
           ),
-
         if (filteredMenus.isEmpty)
           const Padding(
             padding: EdgeInsets.all(25),
             child: Center(
               child: Text(
                 'Aucun repas disponible dans cette catégorie.',
-                style: TextStyle(fontSize: 11, color: AppColors.muted),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.muted,
+                ),
               ),
             ),
           ),
-
         ...filteredMenus.map((plat) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: InkWell(
-              onTap: widget.onOpenDetail,
+              onTap: plat.id == null
+                  ? null
+                  : () => widget.onOpenDetail(plat.id!),
               borderRadius: BorderRadius.circular(15),
               child: _buildMenuCard(plat),
             ),
@@ -367,15 +414,16 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
                       return _buildImagePlaceholder();
                     },
                   )
-                else
+                else if (plat.image.isNotEmpty)
                   Image.asset(
                     plat.image,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return _buildImagePlaceholder();
                     },
-                  ),
-
+                  )
+                else
+                  _buildImagePlaceholder(),
                 Positioned(
                   top: 10,
                   left: 7,
@@ -401,11 +449,13 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               ],
             ),
           ),
-
           Expanded(
             flex: 4,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 9,
+                vertical: 9,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -457,17 +507,24 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
     );
   }
 
+  // IMAGE PAR DÉFAUT
   Widget _buildImagePlaceholder() {
     return Container(
       color: AppColors.tint,
-      child: const Icon(Icons.restaurant, color: AppColors.olive, size: 35),
+      child: const Icon(
+        Icons.restaurant,
+        color: AppColors.olive,
+        size: 35,
+      ),
     );
   }
 
+  // FORMAT DU PRIX
   String _formatPrice(String price) {
     if (price.toLowerCase().contains('f')) {
       return price;
     }
+
     return '$price F';
   }
 
@@ -475,7 +532,10 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
   Widget _buildCartSummary() {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: AppColors.tint,
         borderRadius: BorderRadius.circular(18),
@@ -526,16 +586,25 @@ class _ManneDuJourScreenState extends State<ManneDuJourScreen> {
               backgroundColor: AppColors.authGreen,
               foregroundColor: Colors.white,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 17,
+                vertical: 11,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: const Row(
               children: [
-                Text('Voir', style: TextStyle(fontSize: 10)),
+                Text(
+                  'Voir',
+                  style: TextStyle(fontSize: 10),
+                ),
                 SizedBox(width: 9),
-                Icon(Icons.arrow_forward, size: 14),
+                Icon(
+                  Icons.arrow_forward,
+                  size: 14,
+                ),
               ],
             ),
           ),

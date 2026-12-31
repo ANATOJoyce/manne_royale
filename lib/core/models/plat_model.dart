@@ -22,8 +22,8 @@ class PlatModel {
           : int.tryParse(json['id']?.toString() ?? ''),
       nom: json['name']?.toString() ?? '',
       categorie: json['category']?.toString() ?? '',
-      prixIndicatif: json['price']?.toString() ?? '0',
-      image: json['imageUrl']?.toString() ?? '',
+      prixIndicatif: json['indicative_price']?.toString() ?? '0',
+      image: json['image_url']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
     );
   }

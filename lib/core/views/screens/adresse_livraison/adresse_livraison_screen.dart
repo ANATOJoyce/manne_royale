@@ -1,16 +1,20 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' as geo;
-import 'package:manne_royale/core/data/points_liaison_data.dart';
+
+import 'package:manne_royale/core/services/api_service.dart';
+import 'package:manne_royale/core/services/geocoding_service.dart';
 import 'package:manne_royale/core/utils/app_colors.dart';
 import 'package:manne_royale/core/utils/app_text_styles.dart';
 import 'package:manne_royale/core/views/widgets/tracking_map_widget.dart';
-import 'package:manne_royale/core/services/geocoding_service.dart';
 
 class AdresseLivraisonScreen extends StatefulWidget {
   final VoidCallback onBack;
-  final ValueChanged<AddressResult> onConfirm;
+
+  // L'adresse et son identifiant sont transmis au parent.
+  final void Function(AddressResult adresse, int addressId) onConfirm;
 
   const AdresseLivraisonScreen({
     super.key,
@@ -19,10 +23,12 @@ class AdresseLivraisonScreen extends StatefulWidget {
   });
 
   @override
-  State<AdresseLivraisonScreen> createState() => _AdresseLivraisonScreenState();
+  State<AdresseLivraisonScreen> createState() =>
+      _AdresseLivraisonScreenState();
 }
 
-class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
+class _AdresseLivraisonScreenState
+    extends State<AdresseLivraisonScreen> {
   AddressResult? selectedAddress;
   AddressResult? cameraTarget;
 
@@ -30,21 +36,41 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
   bool afficherPopupLiaison = true;
   bool isSearching = false;
   bool isGettingLocation = false;
+  bool isSavingAddress = false;
+  bool isLoadingAddresses = false;
+  bool isLoadingLiaisonPoints = false;
+
+  int? selectedLiaisonPointId;
+
+  // ID de l'adresse enregistrée actuellement sélectionnée.
+  int? selectedSavedAddressId;
 
   List<AddressResult> addressSuggestions = [];
+  List<Map<String, dynamic>> savedAddresses = [];
+  List<Map<String, dynamic>> liaisonPoints = [];
 
   Timer? searchDebounce;
 
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
 
-  final TextEditingController addressController = TextEditingController();
+  final TextEditingController addressController =
+      TextEditingController();
 
-  final TextEditingController precisionController = TextEditingController(
+  final TextEditingController precisionController =
+      TextEditingController(
     text: 'Entrée principale, réception',
   );
 
-  final TextEditingController etageController = TextEditingController();
+  final TextEditingController etageController =
+      TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedAddresses();
+    _loadLiaisonPoints();
+  }
 
   @override
   void dispose() {
@@ -54,6 +80,166 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
     precisionController.dispose();
     etageController.dispose();
     super.dispose();
+  }
+
+  // CONVERSION DES DONNÉES API
+
+  String _stringValue(dynamic value, [String fallback = '']) {
+    return value?.toString() ?? fallback;
+  }
+
+  double? _doubleValue(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
+  }
+
+  int? _intValue(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  Map<String, dynamic>? _mapValue(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    return null;
+  }
+
+  // RÉCUPÉRER L'ID D'UNE ADRESSE DANS UNE RÉPONSE API
+
+  int? _extractAddressId(dynamic response) {
+    final map = _mapValue(response);
+    if (map == null) return null;
+
+    // Les clés les plus courantes sont vérifiées en priorité.
+    for (final key in ['address_id', 'id']) {
+      final id = _intValue(map[key]);
+      if (id != null && id > 0) return id;
+    }
+
+    // Certaines API encapsulent l'adresse dans data ou address.
+    for (final key in [
+      'data',
+      'address',
+      'result',
+      'created_address',
+    ]) {
+      final nested = map[key];
+
+      if (nested is Map || nested is Map<String, dynamic>) {
+        final id = _extractAddressId(nested);
+        if (id != null) return id;
+      }
+    }
+
+    return null;
+  }
+
+  // RECHERCHER UNE ADRESSE CRÉÉE DANS LA LISTE RECHARGÉE
+
+  int? _findSavedAddressId(AddressResult adresse) {
+    for (final item in savedAddresses) {
+      final label = _stringValue(
+        item['label'] ?? item['name'],
+      );
+
+      final address = _stringValue(item['address']);
+
+      final latitude = _doubleValue(item['latitude']);
+      final longitude = _doubleValue(item['longitude']);
+
+      final sameLabel =
+          label.trim().toLowerCase() ==
+          adresse.name.trim().toLowerCase();
+
+      final sameAddress =
+          address.trim().toLowerCase() ==
+          adresse.address.trim().toLowerCase();
+
+      final sameCoordinates =
+          latitude != null &&
+          longitude != null &&
+          (latitude - adresse.latitude).abs() < 0.0001 &&
+          (longitude - adresse.longitude).abs() < 0.0001;
+
+      if ((sameLabel && sameAddress) ||
+          (sameAddress && sameCoordinates) ||
+          (sameLabel && sameCoordinates)) {
+        final id = _intValue(item['id'] ?? item['address_id']);
+
+        if (id != null && id > 0) return id;
+      }
+    }
+
+    return null;
+  }
+
+  // CHARGER LES ADRESSES ENREGISTRÉES
+
+  Future<void> _loadSavedAddresses() async {
+    if (!mounted) return;
+
+    setState(() {
+      isLoadingAddresses = true;
+    });
+
+    try {
+      final response = await ApiService.getAddresses();
+
+      if (!mounted) return;
+
+      setState(() {
+        savedAddresses = response
+            .map((item) => _mapValue(item))
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        isLoadingAddresses = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoadingAddresses = false;
+      });
+
+      debugPrint('Erreur chargement adresses : $e');
+    }
+  }
+
+  // CHARGER LES POINTS DE LIAISON
+
+  Future<void> _loadLiaisonPoints() async {
+    if (!mounted) return;
+
+    setState(() {
+      isLoadingLiaisonPoints = true;
+    });
+
+    try {
+      final response = await ApiService.getLiaisonPoints();
+
+      if (!mounted) return;
+
+      setState(() {
+        liaisonPoints = response
+            .map((item) => _mapValue(item))
+            .whereType<Map<String, dynamic>>()
+            .toList();
+
+        isLoadingLiaisonPoints = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoadingLiaisonPoints = false;
+      });
+
+      debugPrint('Erreur chargement points de liaison : $e');
+    }
   }
 
   // AGRANDIR / RÉDUIRE LE PANNEAU
@@ -110,13 +296,14 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                       onPressed: () {
                         Navigator.pop(dialogContext);
                       },
-                      icon: const Icon(Icons.close, color: AppColors.ink),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 5),
-
                 Text(
                   'Les points de liaison sont des lieux communs '
                   'de retrait de Manne, situés à 500 mètres au plus '
@@ -127,9 +314,7 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                     color: AppColors.ink,
                   ),
                 ),
-
                 const SizedBox(height: 15),
-
                 Text(
                   'Attention à ne pas être en retard',
                   style: AppTextStyles.body.copyWith(
@@ -246,6 +431,14 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
   // RECHERCHE D'ADRESSE
 
   void onSearchChanged(String value) {
+    // Une nouvelle recherche signifie que l'adresse enregistrée
+    // précédemment sélectionnée n'est plus celle qui est choisie.
+    if (selectedSavedAddressId != null) {
+      setState(() {
+        selectedSavedAddressId = null;
+      });
+    }
+
     searchDebounce?.cancel();
 
     if (value.trim().length < 3) {
@@ -270,7 +463,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
     });
 
     try {
-      final results = await GeocodingService.searchAddress(query);
+      final results =
+          await GeocodingService.searchAddress(query);
 
       if (!mounted) return;
 
@@ -288,7 +482,9 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Impossible de rechercher cette adresse.'),
+          content: Text(
+            'Impossible de rechercher cette adresse.',
+          ),
         ),
       );
     }
@@ -301,6 +497,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
     setState(() {
       selectedAddress = adresse;
       cameraTarget = adresse;
+      selectedLiaisonPointId = null;
+      selectedSavedAddressId = null;
       addressController.text = adresse.name;
       addressSuggestions = [];
       afficherPointsLiaison = false;
@@ -315,33 +513,43 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
     setState(() {
       isGettingLocation = true;
       addressSuggestions = [];
+      selectedSavedAddressId = null;
     });
 
     try {
-      final serviceEnabled = await geo.Geolocator.isLocationServiceEnabled();
+      final serviceEnabled =
+          await geo.Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
-        throw Exception('Active la localisation de ton téléphone.');
+        throw Exception(
+          'Active la localisation de ton téléphone.',
+        );
       }
 
-      var permission = await geo.Geolocator.checkPermission();
+      var permission =
+          await geo.Geolocator.checkPermission();
 
       if (permission == geo.LocationPermission.denied) {
-        permission = await geo.Geolocator.requestPermission();
+        permission =
+            await geo.Geolocator.requestPermission();
       }
 
       if (permission == geo.LocationPermission.denied ||
           permission == geo.LocationPermission.deniedForever) {
-        throw Exception('Autorisation de localisation refusée.');
+        throw Exception(
+          'Autorisation de localisation refusée.',
+        );
       }
 
-      final position = await geo.Geolocator.getCurrentPosition(
+      final position =
+          await geo.Geolocator.getCurrentPosition(
         locationSettings: const geo.LocationSettings(
           accuracy: geo.LocationAccuracy.high,
         ),
       );
 
-      final adresse = await GeocodingService.reverseGeocode(
+      final adresse =
+          await GeocodingService.reverseGeocode(
         latitude: position.latitude,
         longitude: position.longitude,
       );
@@ -351,6 +559,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
       setState(() {
         selectedAddress = adresse;
         cameraTarget = adresse;
+        selectedLiaisonPointId = null;
+        selectedSavedAddressId = null;
         addressController.text = 'Ma position';
         isGettingLocation = false;
       });
@@ -362,7 +572,11 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
       );
     }
   }
@@ -376,17 +590,60 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
       afficherPointsLiaison = !afficherPointsLiaison;
       addressSuggestions = [];
     });
+
+    if (afficherPointsLiaison && liaisonPoints.isEmpty) {
+      _loadLiaisonPoints();
+    }
   }
 
-  // SÉLECTIONNER UN POINT DE LIAISON
+  // SÉLECTIONNER UN POINT DE LIAISON API
 
-  void selectionnerPointLiaison(AddressResult point) {
+  void selectionnerPointLiaison(
+    Map<String, dynamic> point,
+  ) {
     FocusScope.of(context).unfocus();
 
+    final name = _stringValue(
+      point['name'] ?? point['label'],
+      'Point de liaison',
+    );
+
+    final address = _stringValue(
+      point['address'] ?? point['description'],
+    );
+
+    final latitude = _doubleValue(
+      point['latitude'] ?? point['lat'],
+    );
+
+    final longitude = _doubleValue(
+      point['longitude'] ?? point['lng'] ?? point['lon'],
+    );
+
+    if (latitude == null || longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Les coordonnées de ce point de liaison sont indisponibles.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final adresse = AddressResult(
+      name: name,
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+    );
+
     setState(() {
-      selectedAddress = point;
-      cameraTarget = point;
-      addressController.text = point.name;
+      selectedAddress = adresse;
+      cameraTarget = adresse;
+      selectedLiaisonPointId = _intValue(point['id']);
+      selectedSavedAddressId = null;
+      addressController.text = adresse.name;
       addressSuggestions = [];
       afficherPointsLiaison = false;
     });
@@ -399,14 +656,194 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
 
     setState(() {
       selectedAddress = adresse;
+      selectedLiaisonPointId = null;
+      selectedSavedAddressId = null;
       addressController.text = adresse.name;
       addressSuggestions = [];
     });
   }
 
+  // SÉLECTIONNER UNE ADRESSE DÉJÀ ENREGISTRÉE
+
+  void _selectSavedAddress(
+    Map<String, dynamic> item,
+  ) {
+    final addressId = _intValue(
+      item['id'] ?? item['address_id'],
+    );
+
+    if (addressId == null || addressId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Identifiant de cette adresse indisponible. '
+            'Veuillez actualiser vos adresses.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final name = _stringValue(
+      item['label'] ?? item['name'],
+      'Adresse enregistrée',
+    );
+
+    final address = _stringValue(item['address']);
+
+    final latitude = _doubleValue(item['latitude']);
+    final longitude = _doubleValue(item['longitude']);
+
+    if (latitude == null || longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Cette adresse ne possède pas de coordonnées GPS.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final adresse = AddressResult(
+      name: name,
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+    );
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      selectedAddress = adresse;
+      cameraTarget = adresse;
+      selectedLiaisonPointId =
+          _intValue(item['liaison_point_id']);
+      selectedSavedAddressId = addressId;
+      addressController.text = name;
+      addressSuggestions = [];
+    });
+  }
+
+  // ENREGISTRER OU RÉUTILISER L'ADRESSE
+
+  Future<void> _confirmAddress() async {
+    if (selectedAddress == null || isSavingAddress) {
+      return;
+    }
+
+    final adresse = selectedAddress!;
+
+    if (adresse.name.trim().isEmpty ||
+        adresse.address.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Veuillez sélectionner une adresse complète.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      isSavingAddress = true;
+    });
+
+    try {
+      int? addressId;
+
+      // CAS 1 : une adresse enregistrée a été sélectionnée.
+      // On réutilise son ID sans créer de doublon.
+      if (selectedSavedAddressId != null) {
+        addressId = selectedSavedAddressId;
+      } else {
+        // CAS 2 : nouvelle adresse.
+        final response = await ApiService.addAddress(
+          label: adresse.name.trim(),
+          address: adresse.address.trim(),
+          latitude: adresse.latitude,
+          longitude: adresse.longitude,
+          precision: precisionController.text.trim().isEmpty
+              ? null
+              : precisionController.text.trim(),
+          floorDoor: etageController.text.trim().isEmpty
+              ? null
+              : etageController.text.trim(),
+          liaisonPointId: selectedLiaisonPointId,
+        );
+
+        // On tente d'abord de récupérer l'ID dans la réponse POST.
+        addressId = _extractAddressId(response);
+
+        // Si l'API ne renvoie pas directement l'ID,
+        // on recharge les adresses enregistrées.
+        if (addressId == null) {
+          await _loadSavedAddresses();
+
+          if (!mounted) return;
+
+          addressId = _findSavedAddressId(adresse);
+        }
+      }
+
+      if (!mounted) return;
+
+      // Ne jamais continuer avec un identifiant absent.
+      if (addressId == null || addressId <= 0) {
+        throw Exception(
+          'L’adresse a été enregistrée, mais son identifiant '
+          'n’a pas pu être récupéré. Veuillez actualiser vos adresses.',
+        );
+      }
+
+      // Actualisation de la liste sans réenregistrer l'adresse.
+      await _loadSavedAddresses();
+
+      if (!mounted) return;
+
+      setState(() {
+        isSavingAddress = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            selectedSavedAddressId != null
+                ? 'Adresse sélectionnée avec succès.'
+                : 'Adresse enregistrée avec succès.',
+          ),
+          backgroundColor: AppColors.authGreen,
+        ),
+      );
+
+      // Transmission de l'adresse ET de son identifiant.
+      widget.onConfirm(adresse, addressId);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSavingAddress = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: AppColors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(child: _buildMap());
+    return SizedBox.expand(
+      child: _buildMap(),
+    );
   }
 
   Widget _buildMap() {
@@ -425,9 +862,11 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
           ),
 
           // POP-UP POINT DE LIAISON
+
           _buildPopupLiaison(),
 
           // PANNEAU BLANC DÉPLAÇABLE
+
           DraggableScrollableSheet(
             controller: _sheetController,
             initialChildSize: 0.68,
@@ -435,12 +874,15 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
             maxChildSize: 0.92,
             snap: true,
             snapSizes: const [0.22, 0.68, 0.92],
-            snapAnimationDuration: const Duration(milliseconds: 250),
+            snapAnimationDuration:
+                const Duration(milliseconds: 250),
             builder: (context, scrollController) {
               return Container(
                 decoration: const BoxDecoration(
                   color: Color(0xFFFCFCFA),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(22),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black12,
@@ -467,12 +909,18 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                       ),
 
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 22),
+                        padding: const EdgeInsets.fromLTRB(
+                          14,
+                          0,
+                          14,
+                          22,
+                        ),
                         sliver: SliverList(
                           delegate: SliverChildListDelegate([
                             const SizedBox(height: 8),
 
                             // POINT DE REMISE
+
                             _label('POINT DE REMISE'),
 
                             const SizedBox(height: 7),
@@ -510,7 +958,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          selectedAddress?.address ?? 'Choisissez votre point de remise',
+                                          selectedAddress?.address ??
+                                              'Choisissez votre point de remise',
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -532,7 +981,22 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
 
                             const SizedBox(height: 14),
 
+                            // ADRESSES ENREGISTRÉES
+
+                            if (isLoadingAddresses) ...[
+                              const LinearProgressIndicator(
+                                color: AppColors.authGreen,
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+
+                            if (savedAddresses.isNotEmpty) ...[
+                              _buildSavedAddresses(),
+                              const SizedBox(height: 14),
+                            ],
+
                             // RECHERCHE D'ADRESSE
+
                             _label('ADRESSE'),
 
                             const SizedBox(height: 7),
@@ -542,7 +1006,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                               onChanged: onSearchChanged,
                               style: const TextStyle(fontSize: 12),
                               decoration: InputDecoration(
-                                hintText: 'Saisir une adresse ou un lieu',
+                                hintText:
+                                    'Saisir une adresse ou un lieu',
                                 prefixIcon: const Icon(
                                   Icons.search,
                                   size: 19,
@@ -554,13 +1019,16 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                                         child: SizedBox(
                                           width: 15,
                                           height: 15,
-                                          child: CircularProgressIndicator(
+                                          child:
+                                              CircularProgressIndicator(
                                             strokeWidth: 2,
                                           ),
                                         ),
                                       )
                                     : IconButton(
-                                        onPressed: utiliserMaPosition,
+                                        onPressed: isGettingLocation
+                                            ? null
+                                            : utiliserMaPosition,
                                         icon: const Icon(
                                           Icons.my_location,
                                           color: AppColors.authGreen,
@@ -569,7 +1037,8 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                                       ),
                                 filled: true,
                                 fillColor: Colors.white,
-                                contentPadding: const EdgeInsets.symmetric(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 13,
                                 ),
@@ -589,16 +1058,20 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             ),
 
                             // SUGGESTIONS
+
                             if (addressSuggestions.isNotEmpty) ...[
                               const SizedBox(height: 5),
                               Container(
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(
+                                    color: AppColors.border,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Column(
-                                  children: addressSuggestions.map((adresse) {
+                                  children:
+                                      addressSuggestions.map((adresse) {
                                     return ListTile(
                                       dense: true,
                                       leading: const Icon(
@@ -617,9 +1090,12 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                                         adresse.address,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 9),
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                        ),
                                       ),
-                                      onTap: () => selectionnerAdresse(adresse),
+                                      onTap: () =>
+                                          selectionnerAdresse(adresse),
                                     );
                                   }).toList(),
                                 ),
@@ -627,6 +1103,7 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             ],
 
                             // POSITION GPS
+
                             if (isGettingLocation) ...[
                               const SizedBox(height: 8),
                               const LinearProgressIndicator(
@@ -642,6 +1119,7 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             const SizedBox(height: 14),
 
                             // PRÉCISION
+
                             _label('PRÉCISION'),
 
                             const SizedBox(height: 7),
@@ -654,37 +1132,55 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             const SizedBox(height: 12),
 
                             // ÉTAGE / PORTE
+
                             _label('Étage / porte'),
 
                             const SizedBox(height: 7),
 
-                            _textField(controller: etageController, hint: '—'),
+                            _textField(
+                              controller: etageController,
+                              hint: '—',
+                            ),
 
                             const SizedBox(height: 14),
 
                             // CONFIRMER
+
                             SizedBox(
                               height: 45,
                               child: ElevatedButton(
-                                onPressed: selectedAddress == null
+                                onPressed: selectedAddress == null ||
+                                        isSavingAddress
                                     ? null
-                                    : () => widget.onConfirm(selectedAddress!),
+                                    : _confirmAddress,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF145738),
+                                  backgroundColor:
+                                      const Color(0xFF145738),
                                   foregroundColor: Colors.white,
-                                  disabledBackgroundColor: AppColors.border,
+                                  disabledBackgroundColor:
+                                      AppColors.border,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Confirmer ce point',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                                child: isSavingAddress
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child:
+                                            CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Confirmer ce point',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                               ),
                             ),
 
@@ -704,11 +1200,15 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             const SizedBox(height: 16),
 
                             // SE RENDRE AU POINT
+
                             SizedBox(
                               height: 45,
                               child: OutlinedButton.icon(
                                 onPressed: seRendreAuPoint,
-                                icon: const Icon(Icons.near_me, size: 17),
+                                icon: const Icon(
+                                  Icons.near_me,
+                                  size: 17,
+                                ),
                                 label: Text(
                                   afficherPointsLiaison
                                       ? 'Masquer les points de liaison'
@@ -731,6 +1231,7 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
                             ),
 
                             // POINTS DE LIAISON
+
                             if (afficherPointsLiaison) ...[
                               const SizedBox(height: 14),
                               _buildPointsLiaison(),
@@ -749,9 +1250,101 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
     );
   }
 
-  // LISTE DES POINTS DE LIAISON
+  // ADRESSES ENREGISTRÉES
+
+  Widget _buildSavedAddresses() {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'MES ADRESSES ENREGISTRÉES',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: AppColors.authGreen,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...savedAddresses.map((item) {
+            final name = _stringValue(
+              item['label'] ?? item['name'],
+              'Adresse enregistrée',
+            );
+
+            final address = _stringValue(item['address']);
+
+            final latitude = _doubleValue(item['latitude']);
+            final longitude = _doubleValue(item['longitude']);
+
+            final itemId = _intValue(
+              item['id'] ?? item['address_id'],
+            );
+
+            final isSelected =
+                selectedSavedAddressId != null &&
+                selectedSavedAddressId == itemId;
+
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                isSelected
+                    ? Icons.check_circle
+                    : Icons.location_on_outlined,
+                color: AppColors.authGreen,
+                size: 20,
+              ),
+              title: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                address,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 9),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                size: 18,
+              ),
+              onTap: latitude == null ||
+                      longitude == null ||
+                      itemId == null
+                  ? null
+                  : () => _selectSavedAddress(item),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  // LISTE DES POINTS DE LIAISON API
 
   Widget _buildPointsLiaison() {
+    final Map<String, List<Map<String, dynamic>>> groupedPoints = {};
+
+    for (final point in liaisonPoints) {
+      final zone = _stringValue(
+        point['zone'] ?? point['zone_name'],
+        'Autres points',
+      );
+
+      groupedPoints.putIfAbsent(zone, () => []);
+      groupedPoints[zone]!.add(point);
+    }
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -788,66 +1381,107 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
             ],
           ),
 
-          const SizedBox(height: 8),
-
-          ...pointsLiaisonParZone.map((zone) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 8),
-
-                Text(
-                  zone.nom,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.muted,
-                    letterSpacing: 0.7,
-                  ),
+          if (isLoadingLiaisonPoints)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.authGreen,
                 ),
-
-                const Divider(height: 12),
-
-                ...zone.points.map((point) {
-                  final estSelectionne =
-                      selectedAddress?.name == point.name &&
-                      selectedAddress?.latitude == point.latitude &&
-                      selectedAddress?.longitude == point.longitude;
-
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      estSelectionne
-                          ? Icons.check_circle
-                          : Icons.location_on_outlined,
-                      color: AppColors.authGreen,
-                      size: 20,
+              ),
+            )
+          else if (liaisonPoints.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Aucun point de liaison disponible pour le moment.',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.muted,
+                ),
+              ),
+            )
+          else
+            ...groupedPoints.entries.map((entry) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
+                  Text(
+                    entry.key.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.muted,
+                      letterSpacing: 0.7,
                     ),
-                    title: Text(
-                      point.name,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  const Divider(height: 12),
+                  ...entry.value.map((point) {
+                    final name = _stringValue(
+                      point['name'] ?? point['label'],
+                      'Point de liaison',
+                    );
+
+                    final address = _stringValue(
+                      point['address'] ?? point['description'],
+                    );
+
+                    final latitude = _doubleValue(
+                      point['latitude'] ?? point['lat'],
+                    );
+
+                    final longitude = _doubleValue(
+                      point['longitude'] ??
+                          point['lng'] ??
+                          point['lon'],
+                    );
+
+                    final pointId = _intValue(point['id']);
+
+                    final estSelectionne =
+                        selectedLiaisonPointId != null &&
+                        selectedLiaisonPointId == pointId;
+
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        estSelectionne
+                            ? Icons.check_circle
+                            : Icons.location_on_outlined,
+                        color: AppColors.authGreen,
+                        size: 20,
                       ),
-                    ),
-                    subtitle: Text(
-                      point.address,
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                    trailing: estSelectionne
-                        ? const Icon(
-                            Icons.check,
-                            color: AppColors.authGreen,
-                            size: 18,
-                          )
-                        : const Icon(Icons.chevron_right, size: 18),
-                    onTap: () => selectionnerPointLiaison(point),
-                  );
-                }),
-              ],
-            );
-          }),
+                      title: Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        address,
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      trailing: estSelectionne
+                          ? const Icon(
+                              Icons.check,
+                              color: AppColors.authGreen,
+                              size: 18,
+                            )
+                          : const Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                            ),
+                      onTap: latitude == null || longitude == null
+                          ? null
+                          : () => selectionnerPointLiaison(point),
+                    );
+                  }),
+                ],
+              );
+            }),
         ],
       ),
     );
@@ -886,11 +1520,15 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
       ),
     );
@@ -899,10 +1537,13 @@ class _AdresseLivraisonScreenState extends State<AdresseLivraisonScreen> {
 
 // EN-TÊTE FIXE DU PANNEAU
 
-class _SheetHeaderDelegate extends SliverPersistentHeaderDelegate {
+class _SheetHeaderDelegate
+    extends SliverPersistentHeaderDelegate {
   final VoidCallback onTapHandle;
 
-  const _SheetHeaderDelegate({required this.onTapHandle});
+  const _SheetHeaderDelegate({
+    required this.onTapHandle,
+  });
 
   static const double _height = 84;
 
@@ -968,7 +1609,9 @@ class _SheetHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant _SheetHeaderDelegate oldDelegate) {
+  bool shouldRebuild(
+    covariant _SheetHeaderDelegate oldDelegate,
+  ) {
     return false;
   }
 }
